@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>초이의 대시보드</title>
+
+<!-- 설치형 앱(PWA) 설정 -->
+<meta name="description" content="지금 챙기고 있는 일과 다음에 할 일만 모아 둔 초이의 대시보드">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ff7aa2">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./assets/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="초이 대시보드">
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1c1e21; --sub:#6b7280;
+    --line:#e6e8ec; --pink:#ff7aa2; --pink-soft:#ffe9f0;
+    --green:#12a05c; --green-soft:#e6f6ee; --amber:#b7791f; --amber-soft:#fff5e0;
+    --gray:#7a8290; --gray-soft:#eef0f3;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:20px 14px calc(48px + env(safe-area-inset-bottom));
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
+    line-height:1.5; -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:720px;margin:0 auto}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+  h1{font-size:20px;margin:0;letter-spacing:-0.3px}
+  .stamp{font-size:11.5px;color:var(--sub);white-space:nowrap}
+  .lead{font-size:13px;color:var(--sub);margin:0 0 16px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 10px;text-align:center}
+  .stat b{display:block;font-size:20px;line-height:1.2}
+  .stat span{font-size:11.5px;color:var(--sub)}
+  .stat.today b{color:var(--pink)}
+  .stat.ask b{color:var(--amber)}
+  h2{font-size:13px;font-weight:700;color:var(--sub);letter-spacing:0.4px;margin:22px 0 9px;text-transform:uppercase}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 15px;margin-bottom:9px}
+  .card.hot{border-color:#ffc9d8;background:linear-gradient(180deg,#fff8fa,#fff)}
+  .row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .title{font-size:14.5px;font-weight:700;letter-spacing:-0.2px;margin:0;flex:1;min-width:0}
+  .meta{font-size:12px;color:var(--sub);margin:5px 0 0}
+  .next{font-size:12.5px;margin:9px 0 0;padding:9px 11px;background:var(--gray-soft);border-radius:10px;color:#3b4149}
+  .next b{color:var(--pink)}
+  .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .b-today{background:var(--pink-soft);color:#d6336c}
+  .b-run{background:var(--green-soft);color:var(--green)}
+  .b-wait{background:var(--amber-soft);color:var(--amber)}
+  .b-stop{background:var(--gray-soft);color:var(--gray)}
+  .kv{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 0;font-size:12px;color:var(--sub)}
+  .kv b{color:var(--ink);font-weight:600}
+  footer{margin-top:26px;text-align:center;font-size:11.5px;color:#9aa1ab;line-height:1.7}
+  a{color:#d6336c;text-decoration:none;border-bottom:1px solid #ffd0dd}
+
+  /* 히어로 그림 */
+  .hero{position:relative;margin:2px 0 18px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--pink-soft);box-shadow:0 1px 2px rgba(28,30,33,.05)}
+  .hero img{display:block;width:100%;height:auto;max-height:186px;object-fit:cover;object-position:center 62%;filter:saturate(.88) brightness(1.02)}
+  .hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(246,247,249,.22),rgba(255,255,255,0) 45%,rgba(246,247,249,.3))}
+  @media (min-width:560px){ .hero img{max-height:248px} }
+
+  /* 카드 제목 옆 주제 아이콘 */
+  .ico{flex:0 0 26px;width:26px;height:26px;border-radius:9px;background:var(--pink-soft);display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1}
+  .card.hot .ico{background:#fff0e6}
+
+  /* 홈 화면 추가 안내 */
+  #installHint{display:none;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:696px;margin:0 auto;z-index:50;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 20px rgba(28,30,33,.12);padding:9px 8px 9px 12px;align-items:center;gap:6px;font-size:12px;color:#3b4149}
+  #installHint.show{display:flex}
+  #installHint p{margin:0;flex:1;min-width:0;line-height:1.45}
+  #installHint button{font:inherit;font-size:12px;font-weight:700;border:0;border-radius:10px;padding:7px 11px;background:var(--pink);color:#fff;cursor:pointer}
+  #installHint button.ghost{background:transparent;color:var(--sub);font-size:15px;font-weight:500;line-height:1;padding:6px 6px}
+  body.hint-on{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>초이의 대시보드</h1>
+    <div class="stamp">2026-11-30 12:20 기준</div>
+  </header>
+  <p class="lead">내가 지금 챙기고 있는 것들만 모았어. 카드마다 다음에 할 일이 한 줄씩 들어 있어.</p>
+
+  <div class="hero">
+    <img src="./assets/hero.png" width="1200" height="675" alt="겨울 아침 책상 위, 노트북과 체크리스트, 커피 한 잔, 작은 이사 박스가 놓인 아늑한 장면" decoding="async">
+  </div>
+
+  <div class="stats">
+    <div class="stat today"><b>1</b><span>오늘 할 일</span></div>
+    <div class="stat ask"><b>4</b><span>결정 대기</span></div>
+    <div class="stat"><b>5</b><span>진행 중</span></div>
+  </div>
+
+  <h2>오늘 · 11월 30일 (월)</h2>
+
+  <div class="card hot">
+    <div class="row">
+      <span class="ico" aria-hidden="true">📞</span>
+      <p class="title">이사 준비 연락 알림</p>
+      <span class="badge b-today">오후 1:00</span>
+    </div>
+    <p class="meta">관리사무소 · 인터넷 이전 · 도시가스 · 정수기</p>
+    <p class="next"><b>다음:</b> 13시에 알려 줄게. 연락할 곳 목록은 그때 한 번에 정리해서 함께 보낼게.</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">💰</span>
+      <p class="title">네이버페이 클릭 적립</p>
+      <span class="badge b-run">자동 실행 중</span>
+    </div>
+    <div class="kv"><span>잔액 <b>15,521원</b></span><span>오늘 <b>+65원</b> (11건)</span><span>매일 12:00</span></div>
+    <p class="next"><b>다음:</b> 폰에서만 되는 180원짜리 두 건(헬스조선·SK에코플랜트 유튜브 구독) 남아 있어.</p>
+  </div>
+
+  <h2>진행 중</h2>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">📦</span>
+      <p class="title">1월 8일 이사</p>
+      <span class="badge b-run">준비 중</span>
+    </div>
+    <p class="meta">시기별 체크리스트 정리 완료 · D-39</p>
+    <p class="next"><b>다음:</b> 이번 주에 예약이 필요한 곳(관리사무소·인터넷·가전·대형폐기물)부터 연락.</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">📝</span>
+      <p class="title">네이버 블로그 <span style="font-weight:500;color:#6b7280">yjlove00</span></p>
+      <span class="badge b-run">글 쌓는 중</span>
+    </div>
+    <div class="kv"><span>공개 글 <b>1개</b></span><span>첫 글 조회 <b>6</b></span><span>검색 유입 <b>아직 0</b></span></div>
+    <p class="next"><b>다음:</b> 두 번째 글 초안(이사 체크리스트) 발행 여부만 정해 주면 바로 올릴게.</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">🧵</span>
+      <p class="title">스레드 <span style="font-weight:500;color:#6b7280">@another.page1234</span></p>
+      <span class="badge b-run">운영 중</span>
+    </div>
+    <div class="kv"><span>팔로워 <b>1</b></span><span>30일 조회수 <b>157</b></span><span>가습기 투표 <b>0표</b></span></div>
+    <p class="next"><b>다음:</b> 반응이 붙으려면 댓글·소통이 필요해. 다음 글 소재랑 톤 같이 잡아 보자.</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">🏦</span>
+      <p class="title">신한은행 전세대출</p>
+      <span class="badge b-run">서류 준비</span>
+    </div>
+    <p class="meta">1월 8일 이사 전에 영업점 상담까지 가는 게 목표</p>
+    <p class="next"><b>다음:</b> 대출받으실 분의 직업과 계약 조건만 알려 주면 서류 목록이랑 방문 지점까지 잡아 줄게.</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">🎁</span>
+      <p class="title">울산 무료 체험단</p>
+      <span class="badge b-run">공고 보는 중</span>
+    </div>
+    <p class="meta">리뷰노트 · 디너의여왕에 계속 새 공고 올라옴</p>
+    <p class="next"><b>다음:</b> 선호하는 동네랑 업종(맛집·뷰티·생활)만 정해 주면 조건 맞는 것만 추려서 접수까지.</p>
+  </div>
+
+  <h2>결정만 해 주면 되는 것</h2>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">✍️</span>
+      <p class="title">블로그 두 번째 글 발행</p>
+      <span class="badge b-wait">대기</span>
+    </div>
+    <p class="meta">「1월 이사 앞두고 꼭 챙겨야 할 이사 준비 체크리스트 총정리」 초안 완성</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">🔗</span>
+      <p class="title">쿠팡파트너스 웹사이트 목록 등록</p>
+      <span class="badge b-wait">대기</span>
+    </div>
+    <p class="meta">블로그 주소를 등록해야 블로그에서도 수익 링크가 잡혀</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">📊</span>
+      <p class="title">앱테크 · 엠브레인 패널파워</p>
+      <span class="badge b-wait">대기</span>
+    </div>
+    <p class="meta">로그인은 되어 있고 설문 0건 · 아침 브리핑에 넣을지 아직 안 정함</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">☕</span>
+      <p class="title">홈카페 그라인더</p>
+      <span class="badge b-wait">보류 중</span>
+    </div>
+    <p class="meta">이사 후 새 주방 자리에 맞춰 들이기로 마음 정리</p>
+  </div>
+
+  <h2>멈춘 것</h2>
+
+  <div class="card">
+    <div class="row">
+      <span class="ico" aria-hidden="true">✈️</span>
+      <p class="title">부산–오사카 크리스마스 항공권</p>
+      <span class="badge b-stop">중단</span>
+    </div>
+    <p class="meta">11월 30일 초이 요청으로 조회·브리핑에서 제외</p>
+  </div>
+
+  <footer>
+    이 페이지는 초피초피가 2026-11-30 12:20 기준으로 정리했어.<br>
+    새로 챙길 일이 생기면 다음 판에 반영할게.
+  </footer>
+
+</div>
+
+<div id="installHint" role="note">
+  <p id="installMsg">홈 화면에 추가하면 앱처럼 열려.</p>
+  <button type="button" id="installAdd" hidden>추가</button>
+  <button type="button" class="ghost" id="installClose" aria-label="안내 닫기">×</button>
+</div>
+
+<script>
+(function () {
+  /* 서비스 워커 등록 — file:// 로 열면 조용히 넘어간다 */
+  try {
+    if ('serviceWorker' in navigator &&
+        (location.protocol === 'https:' || location.protocol === 'http:')) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+  } catch (e) {}
+})();
+
+(function () {
+  /* 홈 화면 추가 안내 — 이미 설치돼 있으면 안 보이고, 닫으면 다시 안 뜬다 */
+  var hint = document.getElementById('installHint');
+  var msg = document.getElementById('installMsg');
+  var addBtn = document.getElementById('installAdd');
+  var closeBtn = document.getElementById('installClose');
+  var KEY = 'choi-dashboard-install-dismissed';
+  var deferred = null;
+
+  if (!hint || !msg || !addBtn || !closeBtn) return;
+
+  function installed() {
+    try {
+      if (window.matchMedia('(display-mode: standalone)').matches) return true;
+      if (window.matchMedia('(display-mode: minimal-ui)').matches) return true;
+      if (navigator.standalone === true) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function dismissed() {
+    try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function hide() {
+    hint.classList.remove('show');
+    document.body.classList.remove('hint-on');
+  }
+
+  function show() {
+    if (installed() || dismissed()) return;
+    if (deferred) {
+      addBtn.hidden = false;
+    } else {
+      addBtn.hidden = true;
+      msg.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
+        ? '공유 → 홈 화면에 추가하면 앱처럼 열려.'
+        : '브라우저 메뉴에서 홈 화면에 추가하면 앱처럼 열려.';
+    }
+    hint.classList.add('show');
+    document.body.classList.add('hint-on');
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e;
+    show();
+  });
+
+  window.addEventListener('appinstalled', function () {
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    hide();
+  });
+
+  addBtn.addEventListener('click', function () {
+    if (!deferred) return;
+    var p = deferred;
+    deferred = null;
+    addBtn.hidden = true;
+    p.prompt();
+    var done = function () { hide(); };
+    if (p.userChoice && p.userChoice.then) p.userChoice.then(done, done);
+    else done();
+  });
+
+  closeBtn.addEventListener('click', function () {
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    hide();
+  });
+
+  /* 잠깐 뒤에 조용히 한 번만 */
+  setTimeout(show, 1200);
+})();
+</script>
+</body>
+</html>
