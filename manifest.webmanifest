@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
-  "background_color": "#f6f7f9",
-  "theme_color": "#ff7aa2",
+  "background_color": "#f8f4ea",
+  "theme_color": "#f8f4ea",
   "lang": "ko",
   "dir": "ltr",
   "icons": [
