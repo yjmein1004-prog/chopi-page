@@ -1,7 +1,7 @@
 /* 초이의 대시보드 — 오프라인에서도 열리게 하는 캐시 우선 서비스 워커 */
 /* index.html이나 그림을 고친 뒤에는 아래 CACHE_VERSION을 v2, v3로 올려 주세요.
    그래야 폰에 예전 화면이 남지 않습니다. */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = 'choi-dashboard-' + CACHE_VERSION;
 
 /* 캐시할 파일: 대시보드 본문, 매니페스트, 그림/아이콘 */
@@ -37,7 +37,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-/* 요청: 캐시 우선, 없으면 네트워크. 성공한 응답은 캐시에 담아 둔다 */
+/* 요청: 화면(문서)은 항상 네트워크 최신을 먼저 보고, 실패할 때만 캐시를 쓴다.
+   그림·아이콘 같은 파일은 캐시를 먼저 주고 뒤에서 조용히 갱신한다. */
 self.addEventListener('fetch', (event) => {
   const req = event.request;
 
@@ -46,21 +47,30 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+        }
+        return res;
+      }).catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) return cached;
-
-      return fetch(req).then((res) => {
+      const network = fetch(req).then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
         return res;
-      }).catch(() => {
-        /* 오프라인에서 문서를 찾을 때는 캐시된 index.html을 보여 준다 */
-        if (req.mode === 'navigate') return caches.match('./index.html');
-        return Response.error();
-      });
+      }).catch(() => cached);
+
+      return cached || network;
     })
   );
 });
