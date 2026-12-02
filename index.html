@@ -574,11 +574,13 @@
      클라우드 동기화가 연결돼 있으면 같은 값을 Firebase에도 보낸다. */
   var cloudPush = null;       // 동기화 스크립트가 붙이는 전송 함수
   var applyingRemote = false; // 다른 기기 값을 화면에 반영하는 중인가
+  var localTick = 0;          // 사용자가 직접 바꿄 횟수 (동기화 스크립트가 읽는다)
   function setLocal(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
   function set(key, value) {
     setLocal(key, value);
+    localTick++;
     if (cloudPush && !applyingRemote) {
       try { cloudPush(key, value); } catch (e) {}
     }
@@ -883,6 +885,7 @@
     return !!(a && a.isContentEditable);
   }
   var pendingRemote = null;
+  var pendingTick = 0;  // 미뤄 둔 다른 기기 값이 도착했을 때의 번호 (localTick과 비교)
 
   window.chopiSync = {
     /* 지금 화면에 보이는 값 (처음 올릴 때와 전송할 때 쓴다) */
@@ -898,7 +901,7 @@
     /* 다른 기기의 값이 도착했을 때 */
     apply: function (d) {
       if (!d || typeof d !== 'object') return;
-      if (isEditing()) { pendingRemote = d; return; }
+      if (isEditing()) { pendingRemote = d; pendingTick = localTick; return; }
       pendingRemote = null;
       applyingRemote = true;
       try {
@@ -934,11 +937,14 @@
     }
   };
 
-  /* 쓰던 칸에서 손을 떼면 그동안 미뤄 둔 다른 기기 값을 반영한다 */
+  /* 쓰던 칸에서 손을 떼면 그동안 미뤄 둔 다른 기기 값을 반영한다.
+     그 사이에 내가 고친 게 있으면 그 최신 글이 남도록 미룬 값을 버린다. */
   document.addEventListener('focusout', function () {
     if (!pendingRemote) return;
     setTimeout(function () {
-      if (pendingRemote && !isEditing() && window.chopiSync) window.chopiSync.apply(pendingRemote);
+      if (!pendingRemote || isEditing()) return;
+      if (pendingTick !== localTick) { pendingRemote = null; return; }
+      if (window.chopiSync) window.chopiSync.apply(pendingRemote);
     }, 400);
   });
 
@@ -1239,7 +1245,7 @@ window.addEventListener('load', function () {
   var sync = window.chopiSync;
   if (!sync || !window.firebase || !window.firebase.initializeApp) return;
 
-  var root, dirtyKeys = {}, timer = null;
+  var root, dirtyKeys = {}, timer = null, lastPushAt = 0;
   try {
     if (!window.firebase.apps || !window.firebase.apps.length) {
       window.firebase.initializeApp(CFG);
@@ -1253,7 +1259,8 @@ window.addEventListener('load', function () {
     dirtyKeys = {};
     if (!keys.length) return;
     var s = sync.snapshot();
-    var patch = { updatedAt: Date.now() };
+    var stamp = Date.now();
+    var patch = { updatedAt: stamp };
     keys.forEach(function (k) {
       if (k === 'tasks') patch.tasks = s.tasks;
       else if (k === 'comment') patch.comment = s.comment;
@@ -1262,6 +1269,7 @@ window.addEventListener('load', function () {
     try {
       var p = root.update(patch);
       if (p && p.catch) p.catch(function () {});
+      lastPushAt = stamp;
     } catch (e) {}
   }
 
@@ -1276,17 +1284,20 @@ window.addEventListener('load', function () {
   var first = true;
   root.on('value', function (snap) {
     var val = snap.val();
+    var mine = !!(val && val.updatedAt && val.updatedAt === lastPushAt);
     if (val && typeof val === 'object') {
-      /* 이미 클라우드에 값이 있으면 그 값을 먼저 따른다 */
-      sync.apply(val);
+      /* 내가 방긐 올린 값의 메아리는 화면을 다시 그리지 않는다(타이핑 방해 방지) */
+      if (!mine) sync.apply(val);
     } else if (first) {
       /* 처음이라 비어 있으면 지금 화면 값을 올려 둔다 */
       var s = sync.snapshot();
       try {
+        var stamp = Date.now();
         var p = root.set({
-          tasks: s.tasks, comment: s.comment, postit: s.postit, updatedAt: Date.now()
+          tasks: s.tasks, comment: s.comment, postit: s.postit, updatedAt: stamp
         });
         if (p && p.catch) p.catch(function () {});
+        lastPushAt = stamp;
       } catch (e) {}
     }
     first = false;
