@@ -272,6 +272,8 @@
 
   /* ── 달력 속지 ──────────────────────────────────── */
   .cal-navs{display:inline-flex;gap:4px;margin-left:6px;transform:translateY(-2px)}
+  /* 달력 머리말은 한 칸을 넓게 쓴다 */
+  .head-cal .hrow{grid-template-columns:1fr}
   .date-year{font-family:var(--font-num);font-weight:300;font-size:clamp(16px,4.6vw,21px);letter-spacing:.02em;color:#6f6e69;line-height:1.2}
   .date-month{font-family:var(--font-num);font-weight:300;font-size:clamp(22px,7vw,31px);letter-spacing:.02em;color:var(--coral);line-height:1.05;margin-left:-3px}
   .cal-navs button{
@@ -281,14 +283,14 @@
   }
   .cal-navs button:active{background:#fffbe6;color:var(--coral)}
   .cal-note{
-    display:flex;align-items:flex-start;gap:5px;margin:6px 0 0;
+    display:flex;align-items:flex-start;gap:5px;margin:8px 0 0;
     font-size:9.5px;line-height:1.4;letter-spacing:-.01em;color:#8f8e89;
     word-break:keep-all;overflow-wrap:break-word;
   }
   .cal-note .dot{width:5px;height:5px;margin-top:4px;border-radius:50%;background:#8fd3b0;flex:0 0 auto}
   .cal-week{
     display:grid;grid-template-columns:repeat(7,1fr);
-    margin-top:8px;border-top:1px solid #dddcd7;border-left:1px solid #dddcd7;
+    margin-top:7px;border-top:1px solid #dddcd7;border-left:1px solid #dddcd7;
   }
   .cal-week span{
     padding:3px 0 4px;text-align:center;font-size:8.5px;letter-spacing:.08em;
@@ -510,12 +512,10 @@
             </span>
           </div>
         </div>
-        <div class="cell c-note">
-          <span class="lbl">NOTE</span>
-          <p class="cal-note"><span class="dot" aria-hidden="true"></span><span>매일 12:00 네이버페이 클릭 적립</span></p>
-        </div>
       </div>
     </header>
+
+    <p class="cal-note"><span class="dot" aria-hidden="true"></span><span>매일 12:00 네이버페이 클릭 적립</span></p>
 
     <div class="cal-week" aria-hidden="true">
       <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
