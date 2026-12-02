@@ -155,14 +155,29 @@
   .dday .t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dday .n{flex:0 0 auto;font-weight:700;color:var(--coral);font-size:9.5px;letter-spacing:.02em}
 
-  .comment{
-    margin:6px 0 0;min-height:18px;padding:1px 6px 1px 0;
-    font-size:12.5px;line-height:1.45;letter-spacing:-.01em;color:#2a2a27;text-align:left;
-    outline:none;white-space:pre-line;overflow:hidden;
-    border-radius:2px;
+  /* ── COMMENT 칸: 노란 포스트잇 한 장 ─────────────── */
+  .hrow.h-comment{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+  .c-comment{padding-right:8px}
+  .postit{
+    position:relative;margin:9px 0 1px;padding:12px 9px 11px;max-width:250px;
+    background:linear-gradient(180deg,#fdf6cc 0%,#fbeaa4 100%);
+    border-radius:1px;transform:rotate(-1.2deg);
+    box-shadow:0 5px 10px -7px rgba(90,74,30,.8), inset 0 -9px 0 rgba(190,160,50,.08);
   }
-  .comment:empty::before{content:"한 줄 적어 둘까?";color:#c6c5c0}
-  .comment:focus{background:#fffce9;box-shadow:inset 0 0 0 1px #eee3a8}
+  /* 위에 붙인 마테 테이프 한 조각 */
+  .postit::before{
+    content:"";position:absolute;left:50%;top:-6px;width:38px;height:12px;margin-left:-19px;
+    background:rgba(226,219,197,.88);transform:rotate(2.6deg);
+    box-shadow:0 1px 2px rgba(90,70,40,.13);
+  }
+  .postit-area{
+    display:block;width:100%;margin:0;padding:0;border:0;background:transparent;
+    font-family:var(--font-hand);font-size:12px;line-height:1.55;letter-spacing:-.01em;
+    color:#5a5340;text-align:left;resize:none;overflow:hidden;
+  }
+  .postit-area:focus{outline:none}
+  .postit:focus-within{box-shadow:0 6px 12px -7px rgba(90,74,30,.85), inset 0 0 0 1px rgba(150,125,50,.3), inset 0 -9px 0 rgba(190,160,50,.08)}
+  .postit-area::placeholder{color:#b3a878}
   .c-done{display:flex;flex-direction:column}
   .c-done .done{flex:1}
   .done{
@@ -279,25 +294,8 @@
   .roll-list .rl-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#4d4939;cursor:pointer}
   .task-empty{margin:7px 0 0;font-size:10px;color:#b3b2ad}
 
-  /* ── 포스트잇 ───────────────────────────────────── */
-  .memo-zone{
-    position:relative;height:116px;
-    background-image:repeating-linear-gradient(180deg, transparent 0 31px, var(--rule) 31px 32px);
-    border-bottom:1px solid var(--rule);
-  }
-  .postit{
-    position:absolute;left:50%;top:5px;transform:translateX(-58%) rotate(-1.8deg);
-    width:112px;min-height:100px;padding:11px 10px 10px;
-    background:linear-gradient(180deg,#fdf4c6 0%,#fbeeae 100%);
-    box-shadow:0 5px 10px -7px rgba(90,74,30,.75), inset 0 -7px 0 rgba(190,160,50,.09);
-    font-family:var(--font-hand);font-size:12.5px;line-height:1.45;color:#5f5947;
-    outline:none;white-space:pre-wrap;word-break:break-word;
-  }
-  .postit:empty::before{content:"여기에 한 줄";color:#b3a878}
-  .postit:focus{box-shadow:0 5px 10px -7px rgba(90,74,30,.75), inset 0 0 0 1px rgba(150,125,50,.35)}
-
   /* ── 링크 · 하트 ────────────────────────────────── */
-  .links{margin-top:11px}
+  .links{margin-top:19px}
   .link-row{display:grid;grid-template-columns:1fr 1fr .8fr;gap:7px;margin-top:6px}
   .link{
     position:relative;min-height:42px;
@@ -528,10 +526,10 @@
     .bind{left:-12px;width:20px}
     .sheet::before{width:14px;background-image:radial-gradient(ellipse 3px 2.2px at 7px 12px, rgba(74,68,60,.55), rgba(74,68,60,0) 74%);background-size:14px 26px}
     .task{grid-template-columns:52px minmax(0,1fr) 40px;height:32px}
-    .memo-zone{height:124px;background-image:repeating-linear-gradient(180deg, transparent 0 31px, var(--rule) 31px 32px)}
     .task .hl{font-size:12.5px}
     .task .cat{font-size:9.5px}
-    .postit{width:124px;min-height:108px;font-size:13px}
+    .postit{padding:13px 11px 12px;max-width:262px}
+    .postit-area{font-size:13px}
     .link{font-size:10.5px;min-height:46px}
     .cell-day{min-height:64px}
     .cell-day .hol-name{font-size:7.5px}
@@ -590,11 +588,14 @@
           <ul class="dday js-dday" id="ddayCheck"></ul>
         </div>
       </div>
-      <div class="hrow">
+      <div class="hrow h-comment">
         <div class="cell c-comment">
           <span class="lbl">COMMENT <em>✎</em></span>
-          <p class="comment" id="comment" contenteditable="true" role="textbox"
-             aria-label="오늘 한 줄 코멘트" spellcheck="false"></p>
+          <div class="postit">
+            <textarea class="postit-area" id="comment" rows="3" maxlength="120"
+                      spellcheck="false" aria-label="오늘 한 줄 코멘트"
+                      placeholder="오늘 한 줄 적어 둘까?"></textarea>
+          </div>
         </div>
         <div class="cell c-done">
           <span class="lbl">DONE</span>
@@ -612,11 +613,6 @@
       <p class="task-empty" id="taskEmpty" hidden>이 주에는 아직 적어 둔 할 일이 없어.</p>
       <button type="button" class="add-task" id="addTask">＋ 할 일 추가</button>
     </section>
-
-    <div class="memo-zone">
-      <div class="postit" id="postit" contenteditable="true" role="textbox"
-           aria-label="포스트잇 메모" spellcheck="false"></div>
-    </div>
 
     <section class="links" aria-label="링크">
       <span class="lbl">LINKS</span>
@@ -803,31 +799,33 @@
   }
 
   var commentEl = document.getElementById('comment');
+  /* 포스트잇에 적은 글이 한 줄도 잘리지 않게 높이를 내용에 맞춘다 */
+  function fitCommentBox() {
+    if (!commentEl) return;
+    commentEl.style.height = 'auto';
+    var h = commentEl.scrollHeight || 0;
+    commentEl.style.height = h + 'px';
+  }
   if (commentEl) {
     var savedComment = get(KEY.comment, null);
     if (savedComment === OLD_COMMENT_DEFAULT) {
       savedComment = null;
       try { localStorage.removeItem(KEY.comment); } catch (e) {}
     }
-    commentEl.textContent = savedComment === null ? quoteOfDay() : savedComment;
+    /* COMMENT 칸과 포스트잇을 하나로 합쳤다. 저장은 예전 그대로 comment 필드를 쓴다. */
+    commentEl.value = (savedComment === null || savedComment === undefined)
+      ? quoteOfDay() : savedComment;
+    fitCommentBox();
     commentEl.addEventListener('input', function () {
-      set(KEY.comment, commentEl.textContent.slice(0, 120));
-    });
-    commentEl.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); commentEl.blur(); }
+      set(KEY.comment, commentEl.value.slice(0, 120));
+      fitCommentBox();
     });
     plainPaste(commentEl);
+    window.addEventListener('resize', function () { setTimeout(fitCommentBox, 80); });
   }
 
-  /* ── 포스트잇 ──────────────────────────────────── */
-  var postitEl = document.getElementById('postit');
-  if (postitEl) {
-    postitEl.textContent = get(KEY.postit, '오늘 하루도\n수고했어 :)');
-    postitEl.addEventListener('input', function () {
-      set(KEY.postit, postitEl.textContent.slice(0, 200));
-    });
-    plainPaste(postitEl);
-  }
+  /* 포스트잇은 위 COMMENT 칸으로 옮겼다 — 예전 postit 값은 더 쓰지 않는다. */
+  var postitEl = null;
 
   /* ── 할 일: 주차별(달력 한 줄) · 월별 ───────────── */
   var COLORS = ['sky', 'mint', 'yellow', 'pink', 'coral', 'lav'];
@@ -1295,7 +1293,8 @@
   }
   function isEditing() {
     var a = document.activeElement;
-    return !!(a && a.isContentEditable);
+    if (!a) return false;
+    return !!(a.isContentEditable || a.tagName === 'TEXTAREA' || a.tagName === 'INPUT');
   }
   var pendingRemote = null;
   var pendingTick = 0;  // 미뤄 둔 다른 기기 값이 도착했을 때의 번호 (localTick과 비교)
@@ -1307,8 +1306,8 @@
         weeks: plainWeeks(),
         dismissedEvents: plainDismissed(),
         rolloverHandled: plainRoll(),
-        comment: commentEl ? commentEl.textContent.slice(0, 120) : '',
-        postit: postitEl ? postitEl.textContent.slice(0, 200) : ''
+        comment: commentEl ? commentEl.value.slice(0, 120) : '',
+        postit: ''   /* 포스트잇은 comment로 합쳤다 (DB 필드는 빈 값으로 둔다) */
       };
     },
     /* 동기화 전송 함수 등록 */
@@ -1360,14 +1359,10 @@
           }
         }
         if (typeof d.comment === 'string' && commentEl &&
-            commentEl.textContent !== d.comment && document.activeElement !== commentEl) {
-          commentEl.textContent = d.comment;
+            commentEl.value !== d.comment && document.activeElement !== commentEl) {
+          commentEl.value = d.comment;
           setLocal(KEY.comment, d.comment);
-        }
-        if (typeof d.postit === 'string' && postitEl &&
-            postitEl.textContent !== d.postit && document.activeElement !== postitEl) {
-          postitEl.textContent = d.postit;
-          setLocal(KEY.postit, d.postit);
+          fitCommentBox();
         }
         /* 다른 기기에서 지운 일정 할 일은 이 기기 목록에서도 빼고, 다시 붙지 않게 기록을 합친다 */
         if (d.dismissedEvents && typeof d.dismissedEvents === 'object' &&
