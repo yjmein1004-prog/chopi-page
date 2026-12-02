@@ -1227,6 +1227,7 @@
   function plainWeeks() {
     var out = {};
     Object.keys(weeks).forEach(function (k) {
+      if (!weeks[k] || !weeks[k].length) return;  /* 빈 주는 올리지 않는다 */
       out[k] = weeks[k].map(function (t) {
         return { id: t.id, cat: t.cat, text: t.text, hl: t.hl, mark: t.mark };
       });
@@ -1642,14 +1643,15 @@
     var stamp = Date.now();
     var patch = { updatedAt: stamp };
     keys.forEach(function (k) {
-      var field = KEYMAP[k];
-      if (!field) return;
-      if (Object.prototype.hasOwnProperty.call(s, field)) patch[field] = s[field];
+      /* k는 이미 DB 필드 이름(weeks·rolloverHandled·comment·postit) */
+      if (Object.prototype.hasOwnProperty.call(s, k)) patch[k] = s[k];
     });
     try {
+      /* 내가 올린 값을 기억해 두고 보낸다. Firebase가 바로 돌려주는 메아리를
+         다른 기기 값으로 찼각해 화면을 되돌리는 일을 막는다. */
+      lastPushAt = stamp;
       var p = root.update(patch);
       if (p && p.catch) p.catch(function () {});
-      lastPushAt = stamp;
     } catch (e) {}
   }
 
@@ -1688,12 +1690,12 @@
         var s = sync.snapshot();
         try {
           var stamp = Date.now();
+          lastPushAt = stamp;
           var p = root.set({
             weeks: s.weeks, rolloverHandled: s.rolloverHandled,
             comment: s.comment, postit: s.postit, updatedAt: stamp
           });
           if (p && p.catch) p.catch(function () {});
-          lastPushAt = stamp;
         } catch (e) {}
       }
       first = false;
@@ -1702,8 +1704,7 @@
     /* 앱을 다시 열었을 때 밀린 변경을 올린다 */
     window.addEventListener('online', function () {
       if (!active) return;
-      dirtyKeys = { 'chopidash.v6.weeks': 1, 'chopidash.v6.rollover': 1,
-                    'chopidash.v5.comment': 1, 'chopidash.v5.postit': 1 };
+      dirtyKeys = { weeks: 1, rolloverHandled: 1, comment: 1, postit: 1 };
       clearTimeout(timer);
       timer = setTimeout(flush, 300);
     });
