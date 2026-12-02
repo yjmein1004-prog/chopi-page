@@ -1522,12 +1522,16 @@
       if (dismissedEvents[e.evKey]) continue;
       var k = weekKey(y, m, weekIndex(y, m, d0));
       var list = weeks[k] || (weeks[k] = []);
+      var t = evTodo(e);
       var there = false;
       for (var j = 0; j < list.length; j++) {
-        if (list[j] && list[j].ev === e.evKey) { there = true; break; }
+        if (!list[j]) continue;
+        /* ev 키가 같거나, 같은 날짜·같은 제목의 항목이 이미 있으면 다시 넣지 않는다
+           (예전 화면에서 ev 없이 만들어진 항목과 겹쳐 중복되는 것 방지) */
+        if (list[j].ev === e.evKey ||
+            (list[j].cat === t.cat && list[j].text === t.text)) { there = true; break; }
       }
       if (there) continue;
-      var t = evTodo(e);
       list.push({
         id: evTaskId(e),
         ev: e.evKey,
