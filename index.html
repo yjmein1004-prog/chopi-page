@@ -186,6 +186,10 @@
     outline:none;border-radius:2px;
   }
   .task .cat:focus{background:#fffbe6;color:#6b6754}
+  /* 달력 일정에서 옮겨 온 할 일 — 날짜 뱃지가 들어가게 앞칸만 조금 넓힌다 */
+  .task.sched{grid-template-columns:52px minmax(0,1fr) 38px}
+  .task.sched .cat{font-size:8.5px;letter-spacing:0;color:#b07b62;font-variant-numeric:tabular-nums}
+  .task.sched .cat:focus{color:#6b6754}
   .task .txt{position:relative;min-width:0;overflow:hidden;white-space:nowrap;padding-right:2px}
   .task .del{
     position:absolute;right:0;top:50%;transform:translateY(-50%);
@@ -850,18 +854,22 @@
     return arr.filter(function (t) {
       return t && typeof t === 'object' && typeof t.text === 'string';
     }).map(function (t, i) {
-      return {
+      var o = {
         id: t.id || 't' + i,
         cat: typeof t.cat === 'string' ? t.cat : '메모',
         text: t.text,
         hl: COLORS.indexOf(t.hl) >= 0 ? t.hl : COLORS[i % COLORS.length],
         mark: MARKS.indexOf(t.mark) >= 0 ? t.mark : ''
       };
+      /* 달력 일정에서 옮겨 온 할 일이면 그 일정의 키를 함께 보관한다 */
+      if (typeof t.ev === 'string') o.ev = t.ev;
+      return o;
     });
   }
 
   var STORE_WEEKS = 'chopidash.v6.weeks';      /* 주차별 할 일 */
   var STORE_ROLL = 'chopidash.v6.rollover';    /* 이월 질문을 이미 처리한 주 */
+  var STORE_DISMISSED = 'chopidash.v6.dismissed'; /* 지운 일정 할 일의 evKey */
   var STORE_OLD_TASKS = 'chopidash.v5.tasks';  /* 예전 한 목록 (옮겨 오기용) */
 
   var viewY = today.getFullYear();               /* 달력이 보여 주는 달 */
@@ -881,6 +889,14 @@
   if (savedRoll && typeof savedRoll === 'object' && !Array.isArray(savedRoll)) {
     Object.keys(savedRoll).forEach(function (k) {
       if (savedRoll[k]) rolloverHandled[k] = true;
+    });
+  }
+  /* 초이님이 일정 할 일을 직접 지운 기록 — 새로고침해도 다시 살아나지 않게 */
+  var dismissedEvents = {};
+  var savedDis = get(STORE_DISMISSED, null);
+  if (savedDis && typeof savedDis === 'object' && !Array.isArray(savedDis)) {
+    Object.keys(savedDis).forEach(function (k) {
+      if (savedDis[k]) dismissedEvents[k] = true;
     });
   }
   /* 예전 한 목록만 있는 기기·DB는 이번 주 기록으로 옮겨 온다 */
@@ -914,6 +930,22 @@
     set(STORE_WEEKS, weeks);
   }
   function saveRoll() { set(STORE_ROLL, rolloverHandled); }
+
+  /* 일정에서 옮겨 온 할 일을 지우면 그 일정 키를 기록해 둔다(다시 안 살아나게) */
+  function dismissEvent(task) {
+    if (!task || !task.ev) return;
+    dismissedEvents[task.ev] = true;
+    set(STORE_DISMISSED, dismissedEvents);
+  }
+  function deleteTask(task) {
+    var idx = actTasks.indexOf(task);
+    if (idx < 0) return;
+    dismissEvent(task);
+    actTasks.splice(idx, 1);
+    saveTasks();
+    renderTasks();
+    updateDone();
+  }
 
   function updateDone() {
     var done = 0;
@@ -959,7 +991,9 @@
       var v = hl.textContent.replace(/\s+/g, ' ').trim();
       if (!v) {
         var idx = actTasks.indexOf(task);
-        if (idx >= 0 && actTasks.length > 1) {
+        if (task.ev) {
+          deleteTask(task);
+        } else if (idx >= 0 && actTasks.length > 1) {
           actTasks.splice(idx, 1);
           saveTasks();
           renderTasks();
@@ -1014,7 +1048,8 @@
     var p = prevWeek(viewY, viewM, curW);
     var pk = weekKey(p.y, p.m, p.w);
     var list = (weeks[pk] || []).filter(function (t) {
-      return t.text && t.text.replace(/\s/g, '') && t.mark !== 'o';
+      /* 달력 일정에서 옮겨 온 항목은 달력에 그대로 남아 있으니 이월 후보에서 뺀다 */
+      return t.text && t.text.replace(/\s/g, '') && t.mark !== 'o' && !t.ev;
     });
     if (!list.length) return null;
     var label = (p.y === viewY && p.m === viewM)
@@ -1139,7 +1174,8 @@
     listEl.textContent = '';
     actTasks.forEach(function (task) {
       var li = document.createElement('li');
-      li.className = 'task' + (task.mark === 'x' ? ' cancel' : '');
+      li.className = 'task' + (task.mark === 'x' ? ' cancel' : '') +
+        (task.ev ? ' sched' : '');
       li.setAttribute('data-id', task.id);
 
       var cat = document.createElement('span');
@@ -1163,14 +1199,7 @@
       del.className = 'del';
       del.textContent = '✕';
       del.setAttribute('aria-label', '이 할 일 지우기');
-      del.addEventListener('click', function () {
-        var idx = actTasks.indexOf(task);
-        if (idx >= 0) {
-          actTasks.splice(idx, 1);
-          saveTasks();
-          renderTasks();
-        }
-      });
+      del.addEventListener('click', function () { deleteTask(task); });
       txt.appendChild(del);
 
       var btn = document.createElement('button');
@@ -1229,8 +1258,17 @@
     Object.keys(weeks).forEach(function (k) {
       if (!weeks[k] || !weeks[k].length) return;  /* 빈 주는 올리지 않는다 */
       out[k] = weeks[k].map(function (t) {
-        return { id: t.id, cat: t.cat, text: t.text, hl: t.hl, mark: t.mark };
+        var o = { id: t.id, cat: t.cat, text: t.text, hl: t.hl, mark: t.mark };
+        if (t.ev) o.ev = t.ev;
+        return o;
       });
+    });
+    return out;
+  }
+  function plainDismissed() {
+    var out = {};
+    Object.keys(dismissedEvents).forEach(function (k) {
+      if (dismissedEvents[k]) out[k] = true;
     });
     return out;
   }
@@ -1253,6 +1291,7 @@
     snapshot: function () {
       return {
         weeks: plainWeeks(),
+        dismissedEvents: plainDismissed(),
         rolloverHandled: plainRoll(),
         comment: commentEl ? commentEl.textContent.slice(0, 120) : '',
         postit: postitEl ? postitEl.textContent.slice(0, 200) : ''
@@ -1316,8 +1355,32 @@
           postitEl.textContent = d.postit;
           setLocal(KEY.postit, d.postit);
         }
+        /* 다른 기기에서 지운 일정 할 일은 이 기기 목록에서도 빼고, 다시 붙지 않게 기록을 합친다 */
+        if (d.dismissedEvents && typeof d.dismissedEvents === 'object' &&
+            !Array.isArray(d.dismissedEvents)) {
+          var disChanged = false;
+          Object.keys(d.dismissedEvents).forEach(function (k) {
+            if (d.dismissedEvents[k] && !dismissedEvents[k]) {
+              dismissedEvents[k] = true;
+              disChanged = true;
+            }
+          });
+          var pruned = false;
+          Object.keys(weeks).forEach(function (k) {
+            if (!Array.isArray(weeks[k])) return;
+            var kept = weeks[k].filter(function (t) {
+              return !(t.ev && dismissedEvents[t.ev]);
+            });
+            if (kept.length !== weeks[k].length) { weeks[k] = kept; pruned = true; }
+          });
+          if (disChanged) setLocal(STORE_DISMISSED, dismissedEvents);
+          if (pruned) setLocal(STORE_WEEKS, weeks);
+          if (disChanged || pruned) redraw = true;
+        }
         if (redraw) renderTasks();
       } finally { applyingRemote = false; }
+      /* 다른 기기에서 온 목록에 이 달의 달력 일정도 채워 둔다 (체크 상태는 건드리지 않는다) */
+      if (ensureEventsForView()) renderTasks();
     }
   };
 
@@ -1386,6 +1449,71 @@
       }
     });
   })();
+
+  /* ── 달력 일정 → 그 주의 할 일로 옮기기 ─────────────
+     일정마다 날짜+제목으로 만든 evKey를 하나씩 붙이고, 시작일이 속한 달·주차에만 넣는다.
+     이미 그 주에 있고(ev로 표시) 있거나 초이님이 지운 기록(dismissedEvents)에 있으면 넣지 않는다.
+     기존 할 일과 체크 상태는 건드리지 않고 새 일정만 뒤에 덧붙인다. */
+  function evKeyOf(e) {
+    return e.date + '|' + String(e.title || '').replace(/\s+/g, ' ').trim();
+  }
+  function evTaskId(e) {
+    var s = e.evKey, h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return 'ev' + (h >>> 0).toString(36);
+  }
+  function evTodo(e) {
+    var day = shortDate(e.date);
+    var multi = !!(e.end && e.end !== e.date);
+    var text = (e.time ? e.time + ' ' : '') + e.title +
+      (e.sub ? ' · ' + e.sub : '') +
+      (multi ? ' (' + day + '–' + shortDate(e.end) + ')' : '');
+    return { cat: day + ' 일정', text: text };
+  }
+
+  function mergeMonthEvents(y, m) {
+    if (!EVENTS || !EVENTS.length) return 0;
+    var added = 0;
+    for (var i = 0; i < EVENTS.length; i++) {
+      var e = EVENTS[i];
+      if (!e.evKey) e.evKey = evKeyOf(e);
+      var d0 = parseISO(e.date);
+      /* 시작일이 이 달에 있는 일정만 — 여러 날 일정도 한 주에만 들어가게 */
+      if (d0.getFullYear() !== y || d0.getMonth() !== m) continue;
+      if (dismissedEvents[e.evKey]) continue;
+      var k = weekKey(y, m, weekIndex(y, m, d0));
+      var list = weeks[k] || (weeks[k] = []);
+      var there = false;
+      for (var j = 0; j < list.length; j++) {
+        if (list[j] && list[j].ev === e.evKey) { there = true; break; }
+      }
+      if (there) continue;
+      var t = evTodo(e);
+      list.push({
+        id: evTaskId(e),
+        ev: e.evKey,
+        cat: t.cat,
+        text: t.text,
+        hl: COLORS.indexOf(e.c) >= 0 ? e.c : COLORS[i % COLORS.length],
+        mark: ''
+      });
+      added++;
+    }
+    return added;
+  }
+
+  /* 지금 보고 있는 달의 일정을 할 일에 채워 둔다.
+     push가 참이고(DB를 한 번 받은 뒤) 새로 붙인 게 있으면 저장·동기화까지 한다.
+     처음 열 때는 local에만 적어 둔다 — DB 값을 받기 전에 올리면
+     다른 기기에 있던 기존 할 일을 덮어쓸 수 있기 때문. */
+  function ensureEventsForView(push) {
+    if (mergeMonthEvents(viewY, viewM)) {
+      if (push === false) setLocal(STORE_WEEKS, weeks);
+      else set(STORE_WEEKS, weeks);
+      return true;
+    }
+    return false;
+  }
 
   var calGrid = document.getElementById('calGrid');
   var calTitle = document.getElementById('yearNum');
@@ -1583,6 +1711,7 @@
       ? weekIndex(viewY, viewM, today)
       : 0;
     renderCal();
+    ensureEventsForView();
     renderTasks();
   }
 
@@ -1601,6 +1730,9 @@
 
     renderCal();
   }
+
+  /* 처음 한 번 달력 일정을 그 주의 할 일에도 채워 둔다 (이때는 이 기기에만 적어 둔다) */
+  if (ensureEventsForView(false)) renderTasks();
 
   /* 처음 한 번 스프링 링과 달력을 그려 둔다 (한 장에 둘 다 보인다) */
   setTimeout(buildBind, 0);
@@ -1628,6 +1760,7 @@
   };
   var KEYMAP = {
     'chopidash.v6.weeks': 'weeks',
+    'chopidash.v6.dismissed': 'dismissedEvents',
     'chopidash.v6.rollover': 'rolloverHandled',
     'chopidash.v5.comment': 'comment',
     'chopidash.v5.postit': 'postit'
@@ -1696,7 +1829,8 @@
           var stamp = Date.now();
           lastPushAt = stamp;
           var p = root.set({
-            weeks: s.weeks, rolloverHandled: s.rolloverHandled,
+            weeks: s.weeks, dismissedEvents: s.dismissedEvents,
+            rolloverHandled: s.rolloverHandled,
             comment: s.comment, postit: s.postit, updatedAt: stamp
           });
           if (p && p.catch) p.catch(function () {});
@@ -1708,7 +1842,7 @@
     /* 앱을 다시 열었을 때 밀린 변경을 올린다 */
     window.addEventListener('online', function () {
       if (!active) return;
-      dirtyKeys = { weeks: 1, rolloverHandled: 1, comment: 1, postit: 1 };
+      dirtyKeys = { weeks: 1, dismissedEvents: 1, rolloverHandled: 1, comment: 1, postit: 1 };
       clearTimeout(timer);
       timer = setTimeout(flush, 300);
     });
