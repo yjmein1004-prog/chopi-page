@@ -702,12 +702,14 @@
   var cloudPush = null;       // 동기화 스크립트가 붙이는 전송 함수
   var applyingRemote = false; // 다른 기기 값을 화면에 반영하는 중인가
   var localTick = 0;          // 사용자가 직접 바꿄 횟수 (동기화 스크립트가 읽는다)
+  var lastLocalAt = 0;        // 마지막으로 내가 고친 시각 (오래된 다른 기기 값을 걸러 낸다)
   function setLocal(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
   function set(key, value) {
     setLocal(key, value);
     localTick++;
+    lastLocalAt = Date.now();
     if (cloudPush && !applyingRemote) {
       try { cloudPush(key, value); } catch (e) {}
     }
@@ -905,7 +907,12 @@
     if (!Array.isArray(weeks[k])) weeks[k] = [];
     return weeks[k];
   }
-  function saveTasks() { set(STORE_WEEKS, weeks); }
+  function saveTasks() {
+    /* 화면에 그려 둔 목록을 그 주의 기록으로 다시 확실히 묶고 저장한다
+       (다른 기기 값이 끼어들어 weeks가 통째로 바뀌어도 내 목록을 잃지 않게) */
+    weeks[curKey()] = actTasks;
+    set(STORE_WEEKS, weeks);
+  }
   function saveRoll() { set(STORE_ROLL, rolloverHandled); }
 
   function updateDone() {
@@ -1255,6 +1262,9 @@
     /* 다른 기기의 값이 도착했을 때 */
     apply: function (d) {
       if (!d || typeof d !== 'object') return;
+      /* 내가 방금 고친 것보다 오래된(먼저 만들어진) 값이면 화면을 되돌리지 않는다 */
+      if (typeof d.updatedAt === 'number' && lastLocalAt &&
+          d.updatedAt < lastLocalAt - 1500) return;
       if (isEditing()) { pendingRemote = d; pendingTick = localTick; return; }
       pendingRemote = null;
       applyingRemote = true;
