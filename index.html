@@ -149,13 +149,14 @@
 
   .comment{
     margin:7px 0 0;min-height:18px;padding:0 4px;
-    font-size:12.5px;letter-spacing:-.01em;color:#2a2a27;text-align:center;
-    outline:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-size:12.5px;line-height:1.45;letter-spacing:-.01em;color:#2a2a27;text-align:center;
+    outline:none;white-space:pre-line;overflow:hidden;
     border-radius:2px;
   }
   .comment:empty::before{content:"한 줄 적어 둘까?";color:#c6c5c0}
   .comment:focus{background:#fffce9;box-shadow:inset 0 0 0 1px #eee3a8}
   .c-done{display:flex;flex-direction:column}
+  .c-done .done{flex:1}
   .done{
     display:flex;align-items:center;justify-content:center;gap:2px;
     margin:6px 0 0;color:var(--coral);font-family:var(--font-num);
@@ -620,10 +621,28 @@
     });
   }
 
-  /* ── 코멘트 한 줄 ──────────────────────────────── */
+  /* ── 코멘트 (오늘의 글귀) ──────────────────────── */
+  /* 마음에 드는 문구를 주시면 이 목록에 넣는다.
+     목록이 둘 이상이면 날짜에 따라 하루에 하나씩 돌아가며 나온다. */
+  var QUOTES = [
+    '진짜 인생은 알 수가 없다.\n그래서\n끊임없이 진심이어야 한다.'
+  ];
+  /* 예전에 저장된 기본 문구는 오늘의 글귀로 바뀌어 보이게 한다 */
+  var OLD_COMMENT_DEFAULT = '오늘도 하나씩, 천천히.';
+  function quoteOfDay() {
+    if (!QUOTES.length) return '';
+    var i = Math.floor(today.getTime() / 86400000) % QUOTES.length;
+    return QUOTES[i < 0 ? i + QUOTES.length : i];
+  }
+
   var commentEl = document.getElementById('comment');
   if (commentEl) {
-    commentEl.textContent = get(KEY.comment, '오늘도 하나씩, 천천히.');
+    var savedComment = get(KEY.comment, null);
+    if (savedComment === OLD_COMMENT_DEFAULT) {
+      savedComment = null;
+      try { localStorage.removeItem(KEY.comment); } catch (e) {}
+    }
+    commentEl.textContent = savedComment === null ? quoteOfDay() : savedComment;
     commentEl.addEventListener('input', function () {
       set(KEY.comment, commentEl.textContent.slice(0, 120));
     });
