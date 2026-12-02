@@ -385,6 +385,15 @@
   }
   .cell-day.sel{background:#fffbe4}
   .cell-day.ev .num{font-weight:700}
+  /* 공휴일·연휴: 날짜를 붉게 하고, 칸 안에 짧은 이름을 작게 붙인다 */
+  .cell-day.hol-red .num{color:#d5493b;font-weight:700}
+  .cell-day .hol-name{
+    display:block;max-width:100%;padding:0 1px;text-align:center;
+    font-family:var(--font-ui);font-size:7px;line-height:1.2;letter-spacing:-.02em;
+    color:#a8a7a1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .cell-day.hol-red .hol-name{color:#cd5747;font-weight:700}
+  .cell-day.hol-red.today .num{color:#d5493b}
   /* 여러 날 일정: 파스텔 막대가 칸을 넘어 이어지고, 첫 칸에만 이름이 붙는다 */
   .bars{display:flex;flex-direction:column;gap:1px;width:100%;margin-top:2px;padding:0 1px}
   .bar{
@@ -429,6 +438,9 @@
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
   .cal-tag{flex:0 0 auto;padding:1px 5px;border-radius:2px;background:#f2f1ed;color:#8f8e89;font-size:8px}
+  .cal-tag.hol-red{background:#fbe3de;color:#b8402f}
+  .cal-item.hol-item .cal-title{color:#b8402f;font-weight:700}
+  .cal-item.hol-item .cal-date{color:#c08f87}
   .cal-tag.c-mint{color:#346b55}
   .cal-tag.c-pink{color:#8a4a55}
   .cal-tag.c-sky{color:#3b6478}
@@ -522,6 +534,7 @@
     .postit{width:124px;min-height:108px;font-size:13px}
     .link{font-size:10.5px;min-height:46px}
     .cell-day{min-height:64px}
+    .cell-day .hol-name{font-size:7.5px}
     .bar{height:15px;line-height:15px;font-size:9.5px}
   }
 
@@ -541,6 +554,7 @@
     .seam::after{display:none}
     .cell-day{min-height:68px}
     .cell-day .num{font-size:12px}
+    .cell-day .hol-name{font-size:8px}
     .bar{height:16px;line-height:16px;font-size:10px}
     .date-num,.date-dow{font-size:27px}
   }
@@ -1428,6 +1442,31 @@
     { date: '2027-01-30', title: '정수기 필터 교체', sub: '나노포지티브 플러스 3.0', tag: '집', c: 'yellow', mini: '정수기' }
   ];
 
+  /* 타임트리 `가족` 캘린더의 공휴일·연휴 (2026-12-03 확인)
+     red: 공휴일(빨간 날짜) · short: 달력 칸에 넣는 짧은 이름 · tag: 일정 목록 꾸러미 이름
+     이브·전날은 공휴일이 아니라 회색 글씨로만 표시한다. */
+  var HOLIDAYS = {
+    '2026-12-24': { name: '크리스마스 이브', short: '이브', tag: '전날' },
+    '2026-12-25': { name: '성탄절', short: '성탄절', tag: '공휴일', red: true },
+    '2026-12-31': { name: '새해 전날', short: '전날', tag: '전날' },
+    '2027-01-01': { name: '신정', short: '신정', tag: '공휴일', red: true },
+    '2027-02-06': { name: '설날연휴', short: '설연휴', tag: '공휴일', red: true },
+    '2027-02-07': { name: '설날', short: '설날', tag: '공휴일', red: true },
+    '2027-02-08': { name: '설날연휴', short: '설연휴', tag: '공휴일', red: true },
+    '2027-02-09': { name: '대체공휴일(설날)', short: '대체휴일', tag: '대체', red: true },
+    '2027-03-01': { name: '삼일절', short: '삼일절', tag: '공휴일', red: true }
+  };
+  /* 그 달에 들어 있는 공휴일을 날짜 순으로 돌려준다 */
+  function holidaysInMonth(y, m) {
+    var out = [];
+    Object.keys(HOLIDAYS).forEach(function (k) {
+      var p = k.split('-');
+      if ((+p[0]) === y && (+p[1]) - 1 === m) out.push({ date: k });
+    });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    return out;
+  }
+
   /* 같은 날 겹치는 일정은 서로 다른 줄(lane)에 놓아 칸 안에서 가리지 않게 한다 */
   (function assignLanes() {
     var sorted = EVENTS.slice().sort(function (a, b) {
@@ -1589,6 +1628,31 @@
     return row;
   }
 
+  /* 공휴일·연휴 줄 — 달력 아래 일정 목록에만 넣는다(할 일 목록과는 별개) */
+  function holRow(k, withDate) {
+    var h = HOLIDAYS[k];
+    var row = document.createElement('div');
+    row.className = 'cal-item hol-item';
+    if (withDate) {
+      var d = document.createElement('span');
+      d.className = 'cal-date';
+      d.textContent = shortDate(k);
+      row.appendChild(d);
+    }
+    var name = document.createElement('span');
+    name.className = 'cal-name';
+    var line = document.createElement('span');
+    line.className = 'cal-title';
+    line.textContent = h.name;
+    name.appendChild(line);
+    row.appendChild(name);
+    var tag = document.createElement('span');
+    tag.className = 'cal-tag' + (h.red ? ' hol-red' : '');
+    tag.textContent = h.tag;
+    row.appendChild(tag);
+    return row;
+  }
+
   function renderCalList() {
     if (!calList) return;
     calList.textContent = '';
@@ -1597,28 +1661,41 @@
       var p = selected.split('-');
       calHead.textContent = (+p[1]) + '월 ' + (+p[2]) + '일 일정';
       calClear.hidden = false;
+      var selHol = HOLIDAYS[selected] ? selected : null;
       items = eventsOn(selected);
-      if (!items.length) {
+      if (!items.length && !selHol) {
         var pe = document.createElement('p');
         pe.className = 'cal-empty';
         pe.textContent = '이 날은 잡혀 있는 일정이 없어.';
         calList.appendChild(pe);
         return;
       }
+      if (selHol) calList.appendChild(holRow(selHol, false));
       for (var i = 0; i < items.length; i++) calList.appendChild(rowFor(items[i], false));
       return;
     }
     calHead.textContent = (viewM + 1) + '월 일정';
     calClear.hidden = true;
     items = eventsInMonth(viewY, viewM);
-    if (!items.length) {
+    /* 공휴일을 날짜 순서에 맞춰 일정 사이에 끼워 넣는다 */
+    var merged = [];
+    for (var j = 0; j < items.length; j++) merged.push({ date: items[j].date, ev: items[j] });
+    holidaysInMonth(viewY, viewM).forEach(function (o) { merged.push({ date: o.date, hol: o.date }); });
+    merged.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return a.hol ? -1 : 1;
+    });
+    if (!merged.length) {
       var pm = document.createElement('p');
       pm.className = 'cal-empty';
       pm.textContent = '이 달에 잡혀 있는 일정은 아직 없어.';
       calList.appendChild(pm);
       return;
     }
-    for (var j = 0; j < items.length; j++) calList.appendChild(rowFor(items[j], true));
+    for (var q = 0; q < merged.length; q++) {
+      if (merged[q].hol) calList.appendChild(holRow(merged[q].hol, true));
+      else calList.appendChild(rowFor(merged[q].ev, true));
+    }
   }
 
   function renderCalGrid() {
@@ -1639,6 +1716,7 @@
       var outside = offset < 1 || offset > daysInMonth;
       var dow = d.getDay();
       var evs = eventsOn(k);
+      var hol = outside ? null : (HOLIDAYS[k] || null);
       var el;
 
       if (outside) {
@@ -1651,10 +1729,12 @@
         el.className = 'cell-day';
         el.setAttribute('data-date', k);
         el.setAttribute('aria-label', (viewM + 1) + '월 ' + offset + '일' +
+          (hol ? ', ' + hol.name : '') +
           (evs.length ? ', 일정 ' + evs.length + '개' : ''));
         if (k === selected) el.classList.add('sel');
         if (k === todayKey) el.classList.add('today');
         if (evs.length) el.classList.add('ev');
+        if (hol) el.classList.add(hol.red ? 'hol-red' : 'hol');
       }
       if (dow === 0) el.classList.add('sun');
       if (dow === 6) el.classList.add('sat');
@@ -1663,6 +1743,15 @@
       num.className = 'num';
       num.textContent = d.getDate();
       el.appendChild(num);
+
+      /* 공휴일·연휴 이름 — 달력 칸에만 붙이고 할 일 목록에는 넣지 않는다 */
+      if (hol) {
+        var hname = document.createElement('span');
+        hname.className = 'hol-name';
+        hname.textContent = hol.short || hol.name;
+        hname.title = hol.name;
+        el.appendChild(hname);
+      }
 
       if (!outside && evs.length) {
         var maxLane = 0;
