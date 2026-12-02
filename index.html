@@ -274,10 +274,19 @@
   }
   .heart{font-size:24px;line-height:1;color:#e23c26;transform:rotate(-8deg);text-shadow:0 1px 1px rgba(120,20,10,.2)}
 
+  .foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px}
   .brand{
-    margin:11px 0 0;text-align:right;
+    margin:0;text-align:right;
     font-family:var(--font-num);font-size:7.5px;letter-spacing:.2em;color:#b8b7b2;
   }
+  .lock-btn{
+    display:inline-flex;align-items:center;gap:3px;
+    padding:3px 7px;border:1px solid #ecebe6;border-radius:3px;
+    background:#fffdf6;color:#a3a29d;cursor:pointer;
+    font-family:var(--font-ui);font-size:9px;letter-spacing:.02em;line-height:1.3;
+  }
+  .lock-btn:active{background:#fdf4f1;border-color:#f2d6d0;color:var(--coral)}
+  .lock-btn:focus-visible{outline:2px solid rgba(224,71,47,.45);outline-offset:1px}
 
   /* ── 달력 속지 ──────────────────────────────────── */
   .cal-navs{display:inline-flex;gap:4px;margin-left:6px;transform:translateY(-2px)}
@@ -382,6 +391,60 @@
   .cal-tag.c-yellow{color:#7a6a2c}
   .cal-empty{margin:8px 0;font-size:10.5px;color:#a3a29d}
 
+  /* ── 잠금 화면 ─────────────────────────────────── */
+  body.locked{overflow:hidden}
+  body.locked .notebook{visibility:hidden}
+  #lockScreen{
+    position:fixed;inset:0;z-index:120;display:none;
+    align-items:center;justify-content:center;
+    padding:calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
+    background-color:var(--desk);
+    background-image:repeating-linear-gradient(90deg, rgba(90,84,70,.045) 0 1px, transparent 1px 9px);
+  }
+  body.locked #lockScreen{display:flex}
+  .lock-card{
+    position:relative;width:100%;max-width:290px;padding:24px 20px 18px;
+    background:var(--paper);border-radius:2px;text-align:center;
+    box-shadow:
+      inset 0 0 0 1px rgba(0,0,0,.03),
+      0 14px 26px -18px rgba(40,36,30,.6),
+      0 2px 6px rgba(40,36,30,.09);
+  }
+  .lock-card::after{
+    content:"";position:absolute;top:-5px;left:50%;width:52px;height:11px;margin-left:-26px;
+    background:rgba(231,228,217,.92);transform:rotate(-1.8deg);
+    box-shadow:0 1px 2px rgba(90,70,40,.07);
+  }
+  .lock-ico{display:block;font-size:17px;line-height:1;color:#c9a08f}
+  .lock-title{
+    margin:8px 0 0;font-family:var(--font-num);font-weight:400;
+    font-size:9px;letter-spacing:.22em;color:#aaa9a3;text-transform:uppercase;
+  }
+  .lock-hint{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:#6b6a66}
+  .pin-row{display:flex;gap:6px;margin-top:13px}
+  #pinInput{
+    flex:1;min-width:0;width:100%;
+    padding:9px 10px;border:1px solid #e4e3df;border-radius:3px;
+    background:#fffdf7;color:#232323;
+    font-family:var(--font-num);font-size:19px;letter-spacing:.42em;text-align:center;text-indent:.42em;
+  }
+  #pinInput:focus{outline:none;border-color:#e8c1b9;box-shadow:0 0 0 3px rgba(224,71,47,.08)}
+  #pinGo{
+    flex:0 0 auto;padding:0 13px;border:0;border-radius:3px;
+    background:var(--coral);color:#fff;font-family:var(--font-ui);font-size:12px;font-weight:700;
+    letter-spacing:.02em;cursor:pointer;
+  }
+  #pinGo:active{background:#c93b25}
+  #pinGo:focus-visible{outline:2px solid rgba(224,71,47,.45);outline-offset:2px}
+  .pin-msg{min-height:15px;margin:8px 0 0;font-size:11px;line-height:1.4;color:var(--coral)}
+  .lock-note{margin:13px 0 0;font-size:9px;letter-spacing:.02em;color:#bcbbb6}
+  .shake{animation:lockShake .32s ease}
+  @keyframes lockShake{
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-4px)}
+    75%{transform:translateX(4px)}
+  }
+
   /* ── 홈 화면 추가 안내 ──────────────────────────── */
   #installHint{
     display:none;position:fixed;left:12px;right:12px;
@@ -438,7 +501,7 @@
   }
 </style>
 </head>
-<body>
+<body class="locked">
 <div class="notebook">
 
   <div class="paper">
@@ -540,11 +603,31 @@
     </section>
    </div>
 
-    <p class="brand">초피다이어리</p>
+    <div class="foot">
+      <button type="button" class="lock-btn" id="lockBtn" aria-label="다이어리 잠그기">🔒 잠금</button>
+      <p class="brand">초피다이어리</p>
+    </div>
   </main>
 
   </div>
 
+</div>
+
+<!-- 잠금 화면: 번호를 넣기 전에는 내용을 가리고 DB도 연결하지 않는다 -->
+<div id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle" aria-hidden="true">
+  <div class="lock-card" id="lockCard">
+    <span class="lock-ico" aria-hidden="true">🔒</span>
+    <p class="lock-title" id="lockTitle">Chopi Diary</p>
+    <p class="lock-hint">번호 네 자리를 넣어 줘.</p>
+    <div class="pin-row">
+      <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6"
+             autocomplete="off" autocapitalize="off" spellcheck="false"
+             aria-label="다이어리 번호" placeholder="••••">
+      <button type="button" id="pinGo">열기</button>
+    </div>
+    <p class="pin-msg" id="pinMsg" role="status" aria-live="polite"></p>
+    <p class="lock-note">이 기기에서는 한 번만 넣으면 돼.</p>
+  </div>
 </div>
 
 <div id="installHint" role="note">
@@ -1222,9 +1305,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js" defer></script>
 <script>
 /* ── 초피다이어리 클라우드 동기화 ─────────────────
-   localStorage를 계속 첫 저장소로 쓰고, 연결되면 `chopidiary/main`과
+   잠금이 풀린 뒤에만 `chopidiary/{roomKey}`를 구독한다.
+   localStorage를 계속 첫 저장소로 쓰고, 연결되면 그 경로와
    양방향으로 맞춘다. 인터넷이 없거나 SDK가 안 실리면 조용히 쉰다. */
-window.addEventListener('load', function () {
+(function () {
   'use strict';
   var CFG = {
     apiKey: 'AIzaSyBQLrWRWE3WW3RPfiw165hivtVWwSMhr68',
@@ -1235,7 +1319,6 @@ window.addEventListener('load', function () {
     messagingSenderId: '1071454217182',
     appId: '1:1071454217182:web:a518243754f734db10334f'
   };
-  var PATH = 'chopidiary/main';
   var KEYMAP = {
     'chopidash.v5.tasks': 'tasks',
     'chopidash.v5.comment': 'comment',
@@ -1243,18 +1326,12 @@ window.addEventListener('load', function () {
   };
 
   var sync = window.chopiSync;
-  if (!sync || !window.firebase || !window.firebase.initializeApp) return;
-
-  var root, dirtyKeys = {}, timer = null, lastPushAt = 0;
-  try {
-    if (!window.firebase.apps || !window.firebase.apps.length) {
-      window.firebase.initializeApp(CFG);
-    }
-    root = window.firebase.database().ref(PATH);
-  } catch (e) { return; }
+  var started = false, active = false, root = null;
+  var dirtyKeys = {}, timer = null, lastPushAt = 0;
 
   /* 모은 변경을 한 번에 올린다 (타이핑 중 과도한 요청을 막으려 조금 모은다) */
   function flush() {
+    if (!active || !root) return;
     var keys = Object.keys(dirtyKeys);
     dirtyKeys = {};
     if (!keys.length) return;
@@ -1273,43 +1350,272 @@ window.addEventListener('load', function () {
     } catch (e) {}
   }
 
-  sync.connect(function (storageKey) {
-    var k = KEYMAP[storageKey];
-    if (!k) return;
-    dirtyKeys[k] = 1;
-    clearTimeout(timer);
-    timer = setTimeout(flush, 700);
-  });
+  /* 잠금이 풀릴 때(또는 이 기기에서 이미 연 적이 있을 때) 한 번만 연결한다 */
+  window.chopiStartSync = function (roomKey) {
+    if (started || !sync || !roomKey) return;
+    if (!window.firebase || !window.firebase.initializeApp || !window.firebase.database) return;
+    try {
+      if (!window.firebase.apps || !window.firebase.apps.length) {
+        window.firebase.initializeApp(CFG);
+      }
+      root = window.firebase.database().ref('chopidiary/' + roomKey);
+    } catch (e) { return; }
 
-  var first = true;
-  root.on('value', function (snap) {
-    var val = snap.val();
-    var mine = !!(val && val.updatedAt && val.updatedAt === lastPushAt);
-    if (val && typeof val === 'object') {
-      /* 내가 방긐 올린 값의 메아리는 화면을 다시 그리지 않는다(타이핑 방해 방지) */
-      if (!mine) sync.apply(val);
-    } else if (first) {
-      /* 처음이라 비어 있으면 지금 화면 값을 올려 둔다 */
-      var s = sync.snapshot();
-      try {
-        var stamp = Date.now();
-        var p = root.set({
-          tasks: s.tasks, comment: s.comment, postit: s.postit, updatedAt: stamp
-        });
-        if (p && p.catch) p.catch(function () {});
-        lastPushAt = stamp;
-      } catch (e) {}
+    started = true;
+    active = true;
+
+    sync.connect(function (storageKey) {
+      if (!active) return;
+      var k = KEYMAP[storageKey];
+      if (!k) return;
+      dirtyKeys[k] = 1;
+      clearTimeout(timer);
+      timer = setTimeout(flush, 700);
+    });
+
+    var first = true;
+    root.on('value', function (snap) {
+      var val = snap.val();
+      var mine = !!(val && val.updatedAt && val.updatedAt === lastPushAt);
+      if (val && typeof val === 'object') {
+        /* 내가 방금 올린 값의 메아리는 화면을 다시 그리지 않는다(타이핑 방해 방지) */
+        if (!mine) sync.apply(val);
+      } else if (first) {
+        /* 처음이라 비어 있으면 지금 화면 값을 올려 둔다 */
+        var s = sync.snapshot();
+        try {
+          var stamp = Date.now();
+          var p = root.set({
+            tasks: s.tasks, comment: s.comment, postit: s.postit, updatedAt: stamp
+          });
+          if (p && p.catch) p.catch(function () {});
+          lastPushAt = stamp;
+        } catch (e) {}
+      }
+      first = false;
+    }, function () { /* 연결 실패해도 화면은 localStorage로 계속 동작한다 */ });
+
+    /* 앱을 다시 열었을 때 밀린 변경을 올린다 */
+    window.addEventListener('online', function () {
+      if (!active) return;
+      dirtyKeys.tasks = 1; dirtyKeys.comment = 1; dirtyKeys.postit = 1;
+      clearTimeout(timer);
+      timer = setTimeout(flush, 300);
+    });
+  };
+
+  /* 다시 잠글 때: 구독을 끊고 더 이상 올리지 않는다 */
+  window.chopiStopSync = function () {
+    active = false;
+    dirtyKeys = {};
+    clearTimeout(timer);
+    if (root) { try { root.off(); } catch (e) {} }
+    root = null;
+    started = false;
+  };
+})();
+</script>
+
+<script>
+/* ── 비밀번호 잠금 ───────────────────────────────
+   입력한 번호에서 roomKey를 계산해 그 방으로만 동기화한다.
+   코드에는 평문 번호와 방 경로가 아니라 검증용 해시만 둔다. */
+(function () {
+  'use strict';
+
+  var SALT = 'chopi-diary-salt-2026:';
+  var PIN_VERIFY_HASH = 'a4715f5d46ef525e39c9ff4a09733ab82c0f2e599b393ad1570e1462d4e42105';
+  var STORE = 'chopidiary.v1.roomKey';
+
+  /* JS만으로 계산하는 SHA-256 (hex) — crypto.subtle을 쓸 수 없을 때 */
+  function sha256Fallback(msg) {
+    function rr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var bytes = [];
+    for (var i = 0; i < msg.length; i++) {
+      var c = msg.charCodeAt(i);
+      if (c < 0x80) bytes.push(c);
+      else if (c < 0x800) { bytes.push(0xc0 | (c >> 6), 0x80 | (c & 63)); }
+      else if (c < 0x10000) { bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
+      else {
+        bytes.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      }
     }
-    first = false;
-  }, function () { /* 연결 실패해도 화면은 localStorage로 계속 동작한다 */ });
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    var hi = Math.floor(bitLen / 4294967296), lo = bitLen >>> 0;
+    bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255);
+    bytes.push((lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
 
-  /* 앱을 다시 열었을 때 밀린 변경을 올린다 */
-  window.addEventListener('online', function () {
-    dirtyKeys.tasks = 1; dirtyKeys.comment = 1; dirtyKeys.postit = 1;
-    clearTimeout(timer);
-    timer = setTimeout(flush, 300);
-  });
-});
+    var w = new Array(64);
+    for (var off = 0; off < bytes.length; off += 64) {
+      for (var t = 0; t < 16; t++) {
+        w[t] = ((bytes[off + t * 4] << 24) | (bytes[off + t * 4 + 1] << 16) |
+                (bytes[off + t * 4 + 2] << 8) | bytes[off + t * 4 + 3]) | 0;
+      }
+      for (var t2 = 16; t2 < 64; t2++) {
+        var x = w[t2 - 15], y = w[t2 - 2];
+        var s0 = rr(x, 7) ^ rr(x, 18) ^ (x >>> 3);
+        var s1 = rr(y, 17) ^ rr(y, 19) ^ (y >>> 10);
+        w[t2] = (w[t2 - 16] + s0 + w[t2 - 7] + s1) | 0;
+      }
+      var a = H[0], b = H[1], c2 = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (var t3 = 0; t3 < 64; t3++) {
+        var S1 = rr(e, 6) ^ rr(e, 11) ^ rr(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + K[t3] + w[t3]) | 0;
+        var S0 = rr(a, 2) ^ rr(a, 13) ^ rr(a, 22);
+        var maj = (a & b) ^ (a & c2) ^ (b & c2);
+        var t22 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0;
+        d = c2; c2 = b; b = a; a = (t1 + t22) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c2) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    var out = '';
+    for (var j = 0; j < 8; j++) out += ('00000000' + (H[j] >>> 0).toString(16)).slice(-8);
+    return out;
+  }
+
+  function sha256hex(str) {
+    try {
+      if (window.crypto && window.crypto.subtle && window.crypto.subtle.digest && window.TextEncoder) {
+        var data = new TextEncoder().encode(str);
+        return window.crypto.subtle.digest('SHA-256', data).then(function (buf) {
+          var b = new Uint8Array(buf), out = '';
+          for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
+          return out;
+        });
+      }
+    } catch (e) {}
+    try { return Promise.resolve(sha256Fallback(str)); }
+    catch (e2) { return Promise.reject(e2); }
+  }
+
+  var lockEl = document.getElementById('lockScreen');
+  var card = document.getElementById('lockCard');
+  var input = document.getElementById('pinInput');
+  var goBtn = document.getElementById('pinGo');
+  var msgEl = document.getElementById('pinMsg');
+  var lockBtn = document.getElementById('lockBtn');
+
+  function isRoomKey(v) { return typeof v === 'string' && /^[0-9a-f]{32}$/.test(v); }
+
+  function showLock(text) {
+    document.body.classList.add('locked');
+    if (lockEl) lockEl.setAttribute('aria-hidden', 'false');
+    if (msgEl) msgEl.textContent = text || '';
+    if (input) {
+      input.value = '';
+      setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
+    }
+  }
+
+  function hideLock() {
+    document.body.classList.remove('locked');
+    if (lockEl) lockEl.setAttribute('aria-hidden', 'true');
+    if (msgEl) msgEl.textContent = '';
+    if (input) input.value = '';
+  }
+
+  /* Firebase SDK(defer)가 아직 안 실렸으면 잠시 기다렸다 연결한다 */
+  function startSync(key) {
+    if (window.chopiStartSync && window.firebase && window.firebase.database) {
+      window.chopiStartSync(key);
+      return;
+    }
+    var tries = 0;
+    var t = setInterval(function () {
+      tries++;
+      if (window.chopiStartSync && window.firebase && window.firebase.database) {
+        clearInterval(t);
+        window.chopiStartSync(key);
+      } else if (tries > 40) {
+        clearInterval(t);
+      }
+    }, 250);
+  }
+
+  function unlock(key) {
+    try { localStorage.setItem(STORE, key); } catch (e) {}
+    hideLock();
+    startSync(key);
+  }
+
+  var busy = false;
+  function submit() {
+    if (busy || !input) return;
+    var pin = (input.value || '').replace(/\D/g, '');
+    if (!pin) { try { input.focus(); } catch (e) {} return; }
+    busy = true;
+    if (msgEl) msgEl.textContent = '';
+    sha256hex(SALT + pin).then(function (h) {
+      var roomKey = h.slice(0, 32);
+      return sha256hex('verify:' + roomKey).then(function (vh) {
+        busy = false;
+        if (vh === PIN_VERIFY_HASH) {
+          unlock(roomKey);
+        } else {
+          if (msgEl) msgEl.textContent = '번호가 맞지 않아. 다시 넣어 줘.';
+          if (card) {
+            card.classList.remove('shake');
+            void card.offsetWidth;
+            card.classList.add('shake');
+          }
+          input.value = '';
+          try { input.focus(); } catch (e) {}
+        }
+      });
+    }).catch(function () {
+      busy = false;
+      if (msgEl) msgEl.textContent = '잠금을 확인하지 못했어. 다시 해 줘.';
+    });
+  }
+
+  if (goBtn) goBtn.addEventListener('click', submit);
+  if (input) {
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    });
+    input.addEventListener('input', function () {
+      var v = (this.value || '').replace(/\D/g, '').slice(0, 6);
+      if (v !== this.value) this.value = v;
+      if (msgEl && msgEl.textContent) msgEl.textContent = '';
+    });
+  }
+
+  if (lockBtn) {
+    lockBtn.addEventListener('click', function () {
+      try { localStorage.removeItem(STORE); } catch (e) {}
+      if (window.chopiStopSync) window.chopiStopSync();
+      showLock('');
+    });
+  }
+
+  /* 이 기기에서 이미 연 적이 있으면 바로 연다 */
+  var saved = null;
+  try { saved = localStorage.getItem(STORE); } catch (e) {}
+  if (isRoomKey(saved)) {
+    sha256hex('verify:' + saved).then(function (vh) {
+      if (vh === PIN_VERIFY_HASH) { hideLock(); startSync(saved); }
+      else { try { localStorage.removeItem(STORE); } catch (e) {} showLock(''); }
+    }).catch(function () { hideLock(); startSync(saved); });
+  } else {
+    showLock('');
+  }
+})();
 </script>
 
 <script>
