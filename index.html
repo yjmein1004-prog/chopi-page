@@ -298,14 +298,14 @@
   .cal-week span:last-child{color:#4c6f99}
   .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);border-left:1px solid #dddcd7}
   .cell-day{
-    position:relative;min-height:50px;padding:5px 1px 3px;
-    display:flex;flex-direction:column;align-items:center;gap:1px;
+    position:relative;min-height:54px;padding:4px 0 3px;
+    display:flex;flex-direction:column;align-items:center;gap:0;
     border:0;border-right:1px solid #dddcd7;border-bottom:1px solid #dddcd7;
     background:transparent;color:inherit;font:inherit;cursor:pointer;
   }
   .cell-day.out{background:#fcfcfa;cursor:default}
   .cell-day .num{
-    font-family:var(--font-num);font-size:11px;line-height:1.2;padding:1px 3px;
+    font-family:var(--font-num);font-size:11px;line-height:1.15;padding:1px 3px;
     font-variant-numeric:tabular-nums;border-radius:2px;
   }
   .cell-day.sun .num{color:#d5493b}
@@ -313,18 +313,32 @@
   .cell-day.out .num{color:#d3d2ce}
   .cell-day.today .num{color:#d5493b;font-weight:700}
   .cell-day.today::before{
-    content:"";position:absolute;top:3px;left:50%;width:20px;height:20px;margin-left:-10px;
+    content:"";position:absolute;top:2px;left:50%;width:20px;height:19px;margin-left:-10px;
     border:1.3px solid rgba(213,73,59,.75);border-radius:50%;
     transform:rotate(-8deg) scaleX(1.04);
   }
   .cell-day.sel{background:#fffbe4}
-  .cell-day.hol .num{background:var(--hl-pink)}
-  .cell-day.move .num{background:var(--hl-mint)}
-  .tag-mini{
-    font-size:6.5px;line-height:1;letter-spacing:-.02em;color:#8a6a68;
-    max-width:100%;overflow:hidden;white-space:nowrap;
+  /* 여러 날 일정: 파스텔 막대가 칸을 넘어 이어지고, 첫 칸에만 이름이 붙는다 */
+  .bars{display:flex;flex-direction:column;gap:1px;width:100%;margin-top:2px;padding:0 1px}
+  .bar{
+    display:block;height:11px;padding:0 2px;border-radius:3px;
+    font-size:7px;line-height:11px;letter-spacing:-.03em;
+    color:#5b4a4d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    text-align:left;
   }
-  .cell-day.move .tag-mini{color:#3c6d58}
+  .bar.ghost{height:0;background:transparent}
+  .bar.cont-l{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px;padding-left:3px}
+  .bar.cont-r{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:-1px}
+  .c-pink{background:var(--hl-pink)}
+  .c-mint{background:var(--hl-mint)}
+  .c-sky{background:var(--hl-sky)}
+  .c-lav{background:var(--hl-lav)}
+  .c-yellow{background:var(--hl-yellow)}
+  .bar.c-pink{color:#8a4a55}
+  .bar.c-mint{color:#346b55}
+  .bar.c-sky{color:#3b6478}
+  .bar.c-lav{color:#5b5288}
+  .bar.c-yellow{color:#7a6a2c}
   .cal-list-head{
     display:flex;align-items:center;justify-content:space-between;gap:8px;
     margin-top:12px;padding-top:7px;border-top:1px solid #2a2a27;
@@ -333,14 +347,26 @@
   .cal-clear{padding:0;border:0;background:transparent;font:inherit;font-size:9px;color:var(--coral);cursor:pointer;text-decoration:underline}
   .cal-list{margin-top:2px}
   .cal-item{
-    display:flex;align-items:center;gap:8px;height:27px;
+    display:flex;align-items:center;gap:8px;min-height:27px;padding:4px 0;
     border-bottom:1px solid var(--rule);font-size:11px;
   }
   .cal-date{flex:0 0 auto;min-width:56px;font-family:var(--font-num);font-size:9.5px;color:#a3a29d}
-  .cal-name{flex:1;min-width:0;letter-spacing:-.01em;color:#2a2a27;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cal-name{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
+  .cal-title{
+    display:block;letter-spacing:-.01em;color:#2a2a27;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .cal-time{font-family:var(--font-num);font-weight:400;font-size:9px;color:var(--coral);margin-right:4px}
+  .cal-sub{
+    display:block;font-style:normal;font-size:8.5px;line-height:1.25;color:#a3a29d;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
   .cal-tag{flex:0 0 auto;padding:1px 5px;border-radius:2px;background:#f2f1ed;color:#8f8e89;font-size:8px}
-  .cal-tag.move{background:var(--hl-mint);color:#346b55}
-  .cal-tag.plan{background:var(--hl-pink);color:#8a4a55}
+  .cal-tag.c-mint{color:#346b55}
+  .cal-tag.c-pink{color:#8a4a55}
+  .cal-tag.c-sky{color:#3b6478}
+  .cal-tag.c-lav{color:#5b5288}
+  .cal-tag.c-yellow{color:#7a6a2c}
   .cal-empty{margin:8px 0;font-size:10.5px;color:#a3a29d}
 
   /* ── 홈 화면 추가 안내 ──────────────────────────── */
@@ -374,7 +400,8 @@
     .task .cat{font-size:9.5px}
     .postit{width:124px;min-height:108px;font-size:13px}
     .link{font-size:10.5px;min-height:46px}
-    .cell-day{min-height:58px}
+    .cell-day{min-height:62px}
+    .bar{height:12px;line-height:12px;font-size:7.5px}
     .idx{font-size:11.5px;padding:8px 16px 7px}
   }
 </style>
@@ -825,10 +852,40 @@
   }
 
   /* ── 달력 ──────────────────────────────────────── */
+  /* 타임트리 `가족` 캘린더에서 옮겨 온 12월·1월 일정
+     (금액·전화번호·개인 회식은 넣지 않는다) */
   var EVENTS = [
-    { date: '2026-12-25', end: '2026-12-27', title: '크리스마스 연휴', tag: '연휴', cls: 'plan', mini: '연휴' },
-    { date: '2027-01-08', title: '이사', tag: '이사', cls: 'move', mini: '이사' }
+    { date: '2026-12-25', end: '2026-12-27', title: '크리스마스 연휴', tag: '연휴', c: 'pink', mini: '연휴' },
+    { date: '2026-12-28', end: '2026-12-31', title: '핸즈온 어학원 방학', tag: '방학', c: 'sky', mini: '핸즈온' },
+    { date: '2026-12-30', end: '2026-12-31', title: '책나무 방학', tag: '방학', c: 'lav', mini: '책나무' },
+    { date: '2027-01-07', title: '입주청소', sub: '하루클린', tag: '집', c: 'mint', mini: '입주청소' },
+    { date: '2027-01-08', time: '07:00', title: '이사', tag: '이사', c: 'mint', mini: '이사' },
+    { date: '2027-01-08', time: '10:30', title: '잔금입금', tag: '이사', c: 'mint', mini: '잔금' },
+    { date: '2027-01-21', title: '초이 님 생일 🎂', tag: '생일', c: 'pink', mini: '생일' },
+    { date: '2027-01-30', title: '정수기 필터 교체', sub: '나노포지티브 플러스 3.0', tag: '집', c: 'yellow', mini: '정수기' }
   ];
+
+  /* 같은 날 겹치는 일정은 서로 다른 줄(lane)에 놓아 칸 안에서 가리지 않게 한다 */
+  (function assignLanes() {
+    var sorted = EVENTS.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      var la = endOf(a), lb = endOf(b);
+      return la > lb ? -1 : la < lb ? 1 : 0;
+    });
+    var busy = [];
+    sorted.forEach(function (e) {
+      var lane = 0;
+      for (;;) {
+        var ranges = busy[lane] || (busy[lane] = []);
+        var clash = false;
+        for (var i = 0; i < ranges.length; i++) {
+          if (!(endOf(e) < ranges[i][0] || e.date > ranges[i][1])) { clash = true; break; }
+        }
+        if (!clash) { ranges.push([e.date, endOf(e)]); e.lane = lane; break; }
+        lane++;
+      }
+    });
+  })();
 
   var calGrid = document.getElementById('calGrid');
   var calTitle = document.getElementById('yearNum');
@@ -882,10 +939,25 @@
     }
     var name = document.createElement('span');
     name.className = 'cal-name';
-    name.textContent = e.title;
+    var line = document.createElement('span');
+    line.className = 'cal-title';
+    if (e.time) {
+      var t = document.createElement('b');
+      t.className = 'cal-time';
+      t.textContent = e.time;
+      line.appendChild(t);
+    }
+    line.appendChild(document.createTextNode(e.title));
+    name.appendChild(line);
+    if (e.sub) {
+      var sub = document.createElement('em');
+      sub.className = 'cal-sub';
+      sub.textContent = e.sub;
+      name.appendChild(sub);
+    }
     row.appendChild(name);
     var tag = document.createElement('span');
-    tag.className = 'cal-tag ' + (e.cls || 'plan');
+    tag.className = 'cal-tag c-' + (e.c || 'pink');
     tag.textContent = e.tag;
     row.appendChild(tag);
     return row;
@@ -956,10 +1028,7 @@
           (evs.length ? ', 일정 ' + evs.length + '개' : ''));
         if (k === selected) el.classList.add('sel');
         if (k === todayKey) el.classList.add('today');
-        for (var q = 0; q < evs.length; q++) {
-          if (evs[q].cls === 'move') el.classList.add('move');
-          else el.classList.add('hol');
-        }
+        if (evs.length) el.classList.add('ev');
       }
       if (dow === 0) el.classList.add('sun');
       if (dow === 6) el.classList.add('sat');
@@ -970,10 +1039,28 @@
       el.appendChild(num);
 
       if (!outside && evs.length) {
-        var mini = document.createElement('span');
-        mini.className = 'tag-mini';
-        mini.textContent = evs[0].mini || '';
-        el.appendChild(mini);
+        var maxLane = 0;
+        for (var q = 0; q < evs.length; q++) {
+          if (evs[q].lane > maxLane) maxLane = evs[q].lane;
+        }
+        var bars = document.createElement('span');
+        bars.className = 'bars';
+        bars.setAttribute('aria-hidden', 'true');
+        for (var L = 0; L <= maxLane; L++) {
+          var hit = null;
+          for (var q2 = 0; q2 < evs.length; q2++) {
+            if (evs[q2].lane === L) { hit = evs[q2]; break; }
+          }
+          var bar = document.createElement('span');
+          bar.className = 'bar ' + (hit ? 'c-' + hit.c : 'ghost');
+          if (hit) {
+            if (!(hit.date === k || dow === 0)) bar.className += ' cont-l';
+            if (!(endOf(hit) === k || dow === 6)) bar.className += ' cont-r';
+            if (hit.date === k) bar.textContent = hit.mini || hit.title;
+          }
+          bars.appendChild(bar);
+        }
+        el.appendChild(bars);
       }
 
       calGrid.appendChild(el);
