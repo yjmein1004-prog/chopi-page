@@ -1,15 +1,15 @@
 {
   "name": "초이의 대시보드",
   "short_name": "초이 대시보드",
-  "description": "지금 챙기고 있는 일과 다음에 할 일만 모아 둔 개인 대시보드",
+  "description": "초이의 체크리스트와 달력 속지",
   "start_url": "./index.html",
   "scope": "./",
   "id": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
-  "background_color": "#f8f4ea",
-  "theme_color": "#f8f4ea",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "lang": "ko",
   "dir": "ltr",
   "icons": [
