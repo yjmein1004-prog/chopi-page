@@ -9,7 +9,6 @@ const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/hero.png',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/icon-180.png'
