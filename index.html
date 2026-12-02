@@ -6,7 +6,7 @@
 <title>초이의 대시보드</title>
 
 <!-- 설치형 앱(PWA) 설정 -->
-<meta name="description" content="초이의 체크리스트와 달력 속지">
+<meta name="description" content="초이의 체크리스트와 달력, 한 장에">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light">
@@ -56,21 +56,21 @@
   .notebook{position:relative;max-width:720px;margin:0 auto}
   .paper{position:relative}
 
-  /* ── 속지 탭 ─────────────────────────────────────── */
-  .tabs{position:relative;z-index:6;display:flex;justify-content:flex-end;gap:5px;padding:0 9px;margin-bottom:-1px}
-  .idx{
-    font:inherit;font-size:10.5px;font-weight:700;letter-spacing:.02em;
-    color:#8d8c87;background:#f2f1ee;
-    border:1px solid #dddcd7;border-bottom-color:#dddcd7;border-radius:7px 7px 0 0;
-    padding:7px 13px 6px;cursor:pointer;
+  /* ── 한 장 위의 두 칸 (체크리스트 · 달력) ───────── */
+  .columns{display:grid;grid-template-columns:minmax(0,1fr)}
+  .col{min-width:0}
+  /* 가운데 구분선 — 얇은 점선과 마테 테이프 한 조각 */
+  .seam{
+    position:relative;height:1px;margin:17px 0 14px;
+    background-image:repeating-linear-gradient(90deg, #dedcd6 0 5px, transparent 5px 10px);
   }
-  .idx[aria-selected="true"]{
-    background:#fff;color:var(--ink);border-bottom-color:#fff;
-    box-shadow:inset 0 2px 0 var(--coral);
+  .seam::after{
+    content:"";position:absolute;left:50%;top:-5px;width:44px;height:11px;margin-left:-22px;
+    background:rgba(231,228,217,.92);transform:rotate(-1.6deg);
+    box-shadow:0 1px 2px rgba(90,70,40,.07);
   }
-  .idx:active{background:#faf9f6}
-  .idx:focus,.mark:focus,.add-task:focus,.cal-navs button:focus,.cal-clear:focus,.cell-day:focus{outline:none}
-  .idx:focus-visible,.mark:focus-visible,.add-task:focus-visible,.cal-navs button:focus-visible,.cal-clear:focus-visible{outline:2px solid rgba(224,71,47,.45);outline-offset:1px}
+  .mark:focus,.add-task:focus,.cal-navs button:focus,.cal-clear:focus,.cell-day:focus{outline:none}
+  .mark:focus-visible,.add-task:focus-visible,.cal-navs button:focus-visible,.cal-clear:focus-visible{outline:2px solid rgba(224,71,47,.45);outline-offset:1px}
   .cell-day:focus-visible{outline:2px solid rgba(224,71,47,.45);outline-offset:-2px}
 
   /* ── 왼쪽 더블 링 스프링 ─────────────────────────── */
@@ -281,10 +281,10 @@
   }
   .cal-navs button:active{background:#fffbe6;color:var(--coral)}
   .cal-note{
-    display:flex;align-items:center;gap:5px;margin:9px 0 0;
-    font-size:9.5px;letter-spacing:-.01em;color:#8f8e89;
+    display:flex;align-items:flex-start;gap:5px;margin:6px 0 0;
+    font-size:9.5px;line-height:1.4;letter-spacing:-.01em;color:#8f8e89;
   }
-  .cal-note .dot{width:5px;height:5px;border-radius:50%;background:#8fd3b0;flex:0 0 auto}
+  .cal-note .dot{width:5px;height:5px;margin-top:4px;border-radius:50%;background:#8fd3b0;flex:0 0 auto}
   .cal-week{
     display:grid;grid-template-columns:repeat(7,1fr);
     margin-top:8px;border-top:1px solid #dddcd7;border-left:1px solid #dddcd7;
@@ -403,23 +403,41 @@
     .link{font-size:10.5px;min-height:46px}
     .cell-day{min-height:64px}
     .bar{height:15px;line-height:15px;font-size:9.5px}
-    .idx{font-size:11.5px;padding:8px 16px 7px}
+  }
+
+  /* 넓은 화면: 체크리스트와 달력을 왼쪽/오른쪽 두 칸으로 나란히 */
+  @media (min-width:900px){
+    body{padding:32px 24px 48px}
+    .notebook{max-width:1040px}
+    .sheet{padding:22px 28px 18px 34px;min-height:620px}
+    .bind{left:-13px;width:21px}
+    .sheet::before{width:15px;background-image:radial-gradient(ellipse 3.2px 2.4px at 7.5px 12px, rgba(74,68,60,.55), rgba(74,68,60,0) 74%);background-size:15px 26px}
+    .columns{grid-template-columns:minmax(0,1fr) 1px minmax(0,1.06fr);column-gap:28px;align-items:stretch}
+    /* 세로 구분선으로 바뀐다 */
+    .seam{
+      width:1px;height:auto;min-height:100%;margin:0;
+      background-image:repeating-linear-gradient(180deg, #dedcd6 0 5px, transparent 5px 10px);
+    }
+    .seam::after{display:none}
+    .cell-day{min-height:68px}
+    .cell-day .num{font-size:12px}
+    .bar{height:16px;line-height:16px;font-size:10px}
+    .date-num,.date-dow{font-size:27px}
   }
 </style>
 </head>
 <body>
 <div class="notebook">
 
-  <div class="tabs" role="tablist" aria-label="속지 선택">
-    <button type="button" class="idx" role="tab" id="tab-checklist" data-sheet="checklist" aria-controls="sheet-checklist" aria-selected="true">체크리스트</button>
-    <button type="button" class="idx" role="tab" id="tab-calendar" data-sheet="calendar" aria-controls="sheet-calendar" aria-selected="false">달력</button>
-  </div>
-
   <div class="paper">
   <div class="bind" aria-hidden="true"></div>
 
-  <!-- ══════════ 체크리스트 속지 ══════════ -->
-  <main class="sheet" id="sheet-checklist" role="tabpanel" aria-labelledby="tab-checklist">
+  <!-- ══════════ 한 장짜리 속지: 체크리스트 + 달력 ══════════ -->
+  <main class="sheet" id="sheet">
+   <div class="columns">
+
+    <!-- ── 위(모바일)/왼쪽(넓은 화면): 체크리스트 ── -->
+    <section class="col col-check" aria-label="오늘의 체크리스트">
 
     <header class="head">
       <div class="hrow">
@@ -452,7 +470,7 @@
     </header>
 
     <section class="tasks" aria-label="할 일">
-      <span class="lbl">TASKS</span>
+      <span class="lbl">TASKS <em>○ △ × → 눌러서 표시</em></span>
       <ul class="task-list" id="taskList"></ul>
       <button type="button" class="add-task" id="addTask">＋ 할 일 추가</button>
     </section>
@@ -471,13 +489,14 @@
       </div>
     </section>
 
-    <p class="brand">chopipage</p>
-  </main>
+    </section>
 
-  <!-- ══════════ 달력 속지 ══════════ -->
-  <main class="sheet" id="sheet-calendar" role="tabpanel" aria-labelledby="tab-calendar" hidden>
+    <!-- ── 아래(모바일)/오른쪽(넓은 화면): 달력 ── -->
+    <div class="seam" aria-hidden="true"></div>
 
-    <header class="head">
+    <section class="col col-cal" aria-label="월 달력">
+
+    <header class="head head-cal">
       <div class="hrow">
         <div class="cell c-date">
           <span class="lbl">MONTH</span>
@@ -490,14 +509,12 @@
             </span>
           </div>
         </div>
-        <div class="cell c-dday">
-          <span class="lbl">D-DAY</span>
-          <ul class="dday js-dday" id="ddayCal"></ul>
+        <div class="cell c-note">
+          <span class="lbl">NOTE</span>
+          <p class="cal-note"><span class="dot" aria-hidden="true"></span><span>매일 12:00 네이버페이 클릭 적립</span></p>
         </div>
       </div>
     </header>
-
-    <p class="cal-note"><span class="dot" aria-hidden="true"></span>매일 12:00 네이버페이 클릭 적립</p>
 
     <div class="cal-week" aria-hidden="true">
       <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
@@ -509,6 +526,9 @@
       <button type="button" class="cal-clear" id="calClear" hidden>전체 보기</button>
     </div>
     <div class="cal-list" id="calList"></div>
+
+    </section>
+   </div>
 
     <p class="brand">chopipage</p>
   </main>
@@ -530,8 +550,7 @@
   var KEY = {
     tasks: 'chopidash.v5.tasks',
     comment: 'chopidash.v5.comment',
-    postit: 'chopidash.v5.postit',
-    sheet: 'chopidash.v5.sheet'
+    postit: 'chopidash.v5.postit'
   };
 
   function get(key, fallback) {
@@ -825,33 +844,6 @@
   }
   window.addEventListener('resize', function () { setTimeout(buildBind, 120); });
 
-  /* ── 속지 전환 ─────────────────────────────────── */
-  var tabButtons = document.querySelectorAll('.idx');
-  var sheets = {
-    checklist: document.getElementById('sheet-checklist'),
-    calendar: document.getElementById('sheet-calendar')
-  };
-
-  function showSheet(name) {
-    if (!sheets[name]) name = 'checklist';
-    Object.keys(sheets).forEach(function (k) {
-      if (sheets[k]) sheets[k].hidden = (k !== name);
-    });
-    for (var i = 0; i < tabButtons.length; i++) {
-      tabButtons[i].setAttribute('aria-selected',
-        tabButtons[i].getAttribute('data-sheet') === name ? 'true' : 'false');
-    }
-    set(KEY.sheet, name);
-    if (name === 'calendar') renderCal();
-    buildBind();
-  }
-
-  for (var tb = 0; tb < tabButtons.length; tb++) {
-    tabButtons[tb].addEventListener('click', function () {
-      showSheet(this.getAttribute('data-sheet'));
-    });
-  }
-
   /* ── 달력 ──────────────────────────────────────── */
   /* 타임트리 `가족` 캘린더에서 옮겨 온 12월·1월 일정
      (금액·전화번호·개인 회식은 넣지 않는다) */
@@ -1097,9 +1089,8 @@
     renderCal();
   }
 
-  /* 마지막으로 보던 속지로 열기 */
-  var lastSheet = get(KEY.sheet, 'checklist');
-  showSheet(lastSheet === 'calendar' ? 'calendar' : 'checklist');
+  /* 처음 한 번 스프링 링과 달력을 그려 둔다 (한 장에 둘 다 보인다) */
+  setTimeout(buildBind, 0);
 })();
 </script>
 
