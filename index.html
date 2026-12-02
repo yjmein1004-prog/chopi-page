@@ -178,6 +178,14 @@
   }
   .task .cat:focus{background:#fffbe6;color:#6b6754}
   .task .txt{position:relative;min-width:0;overflow:hidden;white-space:nowrap;padding-right:2px}
+  .task .del{
+    position:absolute;right:0;top:50%;transform:translateY(-50%);
+    display:none;align-items:center;justify-content:center;
+    width:22px;height:22px;padding:0;border:0;border-radius:2px;
+    background:#fff;color:#cfa9a2;font-family:var(--font-num);font-size:11px;line-height:1;cursor:pointer;
+  }
+  .task .txt:focus-within .del{display:flex}
+  .task .del:active{background:#fdeeea;color:var(--coral)}
   .task .hl{
     display:inline-block;max-width:100%;padding:1px 4px;border-radius:2px;
     font-size:12px;line-height:1.35;letter-spacing:-.01em;color:#262624;
@@ -729,6 +737,20 @@
       hl.setAttribute('spellcheck', 'false');
       hl.setAttribute('aria-label', '할 일');
       txt.appendChild(hl);
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del';
+      del.textContent = '✕';
+      del.setAttribute('aria-label', '이 할 일 지우기');
+      del.addEventListener('click', function () {
+        var idx = tasks.indexOf(task);
+        if (idx >= 0) {
+          tasks.splice(idx, 1);
+          saveTasks();
+          renderTasks();
+        }
+      });
+      txt.appendChild(del);
 
       var btn = document.createElement('button');
       btn.type = 'button';
