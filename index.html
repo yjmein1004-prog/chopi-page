@@ -234,6 +234,47 @@
   }
   .add-task:active{color:var(--coral)}
 
+  /* ── 주차 탭 · 이월 안내 ────────────────────────── */
+  .wk-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0}
+  .wk-tab{
+    padding:2px 7px 3px;border:1px solid #e6e4dc;border-radius:3px;
+    background:#fbfaf5;color:#93928c;cursor:pointer;
+    font-family:var(--font-ui);font-size:9.5px;letter-spacing:.02em;line-height:1.25;
+  }
+  .wk-tab.on{background:#fdeee9;border-color:#eec8be;color:var(--coral);font-weight:700}
+  .wk-tab:active{background:#fff6ef}
+  .wk-tab:focus-visible{outline:2px solid rgba(224,71,47,.4);outline-offset:1px}
+  .wk-range{margin:3px 0 0;font-family:var(--font-num);font-size:8.5px;letter-spacing:.02em;color:#aaa9a3}
+
+  .roll{
+    position:relative;margin:8px 0 2px;padding:8px 9px 9px 11px;
+    background:#fffdf0;border:1px solid #eae0b4;border-radius:3px;
+    box-shadow:0 4px 8px -7px rgba(90,74,30,.55);
+    font-size:10.5px;line-height:1.5;color:#5e5946;
+  }
+  .roll::before{
+    content:"";position:absolute;top:-4px;left:16px;width:30px;height:8px;
+    background:rgba(231,228,217,.95);transform:rotate(-2.2deg);
+    box-shadow:0 1px 2px rgba(90,70,40,.12);
+  }
+  .roll-msg{margin:0}
+  .roll-msg b{color:var(--coral);font-weight:700}
+  .roll-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .roll-actions button{
+    padding:3px 9px;border:1px solid #e2d7a8;border-radius:3px;background:#fff;
+    font-family:var(--font-ui);font-size:9.5px;letter-spacing:.01em;color:#5e5946;cursor:pointer;
+  }
+  .roll-actions button.primary{background:#fdeee9;border-color:#efc9be;color:var(--coral);font-weight:700}
+  .roll-actions button:active{background:#fdf6e3}
+  .roll-actions button:focus-visible{outline:2px solid rgba(224,71,47,.4);outline-offset:1px}
+  .roll-list{list-style:none;margin:6px 0 0;padding:0}
+  .roll-list li{display:flex;align-items:center;gap:5px;padding:3px 0;border-top:1px dotted #e9e1bf;min-width:0}
+  .roll-list li:first-child{border-top:0}
+  .roll-list input{flex:0 0 auto;width:12px;height:12px;margin:0;accent-color:#e0472f}
+  .roll-list .rl-cat{flex:0 0 auto;font-size:8.5px;color:#a49e84}
+  .roll-list .rl-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#4d4939;cursor:pointer}
+  .task-empty{margin:7px 0 0;font-size:10px;color:#b3b2ad}
+
   /* ── 포스트잇 ───────────────────────────────────── */
   .memo-zone{
     position:relative;height:116px;
@@ -546,7 +587,11 @@
 
     <section class="tasks" aria-label="할 일">
       <span class="lbl">TASKS <em>○ △ × → 눌러서 표시</em></span>
+      <div class="wk-tabs" id="wkTabs" role="tablist" aria-label="주차"></div>
+      <p class="wk-range" id="wkRange"></p>
+      <div class="roll" id="rollCard" hidden></div>
       <ul class="task-list" id="taskList"></ul>
+      <p class="task-empty" id="taskEmpty" hidden>이 주에는 아직 적어 둔 할 일이 없어.</p>
       <button type="button" class="add-task" id="addTask">＋ 할 일 추가</button>
     </section>
 
@@ -641,7 +686,6 @@
   'use strict';
 
   var KEY = {
-    tasks: 'chopidash.v5.tasks',
     comment: 'chopidash.v5.comment',
     postit: 'chopidash.v5.postit'
   };
@@ -765,58 +809,110 @@
     plainPaste(postitEl);
   }
 
-  /* ── 할 일 목록 ────────────────────────────────── */
+  /* ── 할 일: 주차별(달력 한 줄) · 월별 ───────────── */
   var COLORS = ['sky', 'mint', 'yellow', 'pink', 'coral', 'lav'];
   var MARKS = ['', 'o', 't', 'x', 'r'];
   var GLYPH = { o: '○', t: '△', x: '×', r: '→' };
   var STATE = { o: '완료', t: '일부', x: '못함', r: '다음에' };
 
-  var DEFAULT_TASKS = [
-    { cat: '블로그', text: '블로그 두 번째 글 공개 여부 살펴보기', hl: 'sky' },
-    { cat: '생활', text: '매일 12:00 네이버페이 클릭 적립', hl: 'mint' },
-    { cat: '정리', text: '안 쓰는 사이트 정리 이어가기', hl: 'yellow' },
-    { cat: '장보기', text: '다음 주 저녁 메뉴 장보기 확인', hl: 'pink' },
-    { cat: '앱', text: '대시보드 체크리스트 써보기', hl: 'mint' }
-  ];
-
-  var stored = get(KEY.tasks, null);
-  var tasks;
-  if (Array.isArray(stored)) {
-    tasks = stored;
-  } else {
-    tasks = DEFAULT_TASKS.map(function (t, i) {
-      return { id: 'd' + i, cat: t.cat, text: t.text, hl: t.hl, mark: '' };
+  /* 달력의 한 줄(일~토)이 한 주다. 1주는 그 달 1일이 들어 있는 줄. */
+  function monthWeeks(y, m) {
+    var first = new Date(y, m, 1).getDay();
+    var days = new Date(y, m + 1, 0).getDate();
+    return Math.ceil((first + days) / 7);
+  }
+  function weekRange(y, m, w) {
+    var first = new Date(y, m, 1).getDay();
+    return {
+      start: new Date(y, m, 1 - first + w * 7),
+      end: new Date(y, m, 1 - first + w * 7 + 6)
+    };
+  }
+  function weekKey(y, m, w) { return y + '-' + pad(m + 1) + '-w' + (w + 1); }
+  function weekIndex(y, m, d) {
+    var first = new Date(y, m, 1).getDay();
+    return Math.floor((first + d.getDate() - 1) / 7);
+  }
+  function prevWeek(y, m, w) {
+    if (w > 0) return { y: y, m: m, w: w - 1 };
+    var py = m === 0 ? y - 1 : y;
+    var pm = m === 0 ? 11 : m - 1;
+    return { y: py, m: pm, w: monthWeeks(py, pm) - 1 };
+  }
+  function shortRange(a, b) {
+    return (a.getMonth() + 1) + '.' + a.getDate() + '~' +
+           (b.getMonth() + 1) + '.' + b.getDate();
+  }
+  function cleanTasks(arr) {
+    if (!Array.isArray(arr)) return null;
+    return arr.filter(function (t) {
+      return t && typeof t === 'object' && typeof t.text === 'string';
+    }).map(function (t, i) {
+      return {
+        id: t.id || 't' + i,
+        cat: typeof t.cat === 'string' ? t.cat : '메모',
+        text: t.text,
+        hl: COLORS.indexOf(t.hl) >= 0 ? t.hl : COLORS[i % COLORS.length],
+        mark: MARKS.indexOf(t.mark) >= 0 ? t.mark : ''
+      };
     });
   }
-  tasks = tasks.filter(function (t) {
-    return t && typeof t === 'object' && typeof t.text === 'string';
-  }).map(function (t, i) {
-    return {
-      id: t.id || 't' + i,
-      cat: typeof t.cat === 'string' ? t.cat : '메모',
-      text: t.text,
-      hl: COLORS.indexOf(t.hl) >= 0 ? t.hl : COLORS[i % COLORS.length],
-      mark: MARKS.indexOf(t.mark) >= 0 ? t.mark : ''
-    };
-  });
-  if (!tasks.length && !Array.isArray(stored)) {
-    tasks = DEFAULT_TASKS.map(function (t, i) {
-      return { id: 'd' + i, cat: t.cat, text: t.text, hl: t.hl, mark: '' };
+
+  var STORE_WEEKS = 'chopidash.v6.weeks';      /* 주차별 할 일 */
+  var STORE_ROLL = 'chopidash.v6.rollover';    /* 이월 질문을 이미 처리한 주 */
+  var STORE_OLD_TASKS = 'chopidash.v5.tasks';  /* 예전 한 목록 (옮겨 오기용) */
+
+  var viewY = today.getFullYear();               /* 달력이 보여 주는 달 */
+  var viewM = today.getMonth();
+  var curW = weekIndex(viewY, viewM, today);     /* 그 달에서 고른 주 (0부터) */
+
+  var weeks = {};
+  var savedWeeks = get(STORE_WEEKS, null);
+  if (savedWeeks && typeof savedWeeks === 'object' && !Array.isArray(savedWeeks)) {
+    Object.keys(savedWeeks).forEach(function (k) {
+      var c = cleanTasks(savedWeeks[k]);
+      if (c) weeks[k] = c;
     });
+  }
+  var rolloverHandled = {};
+  var savedRoll = get(STORE_ROLL, null);
+  if (savedRoll && typeof savedRoll === 'object' && !Array.isArray(savedRoll)) {
+    Object.keys(savedRoll).forEach(function (k) {
+      if (savedRoll[k]) rolloverHandled[k] = true;
+    });
+  }
+  /* 예전 한 목록만 있는 기기·DB는 이번 주 기록으로 옮겨 온다 */
+  if (!Object.keys(weeks).length) {
+    var oldTasks = cleanTasks(get(STORE_OLD_TASKS, null));
+    if (oldTasks && oldTasks.length) weeks[weekKey(viewY, viewM, curW)] = oldTasks;
   }
 
   var listEl = document.getElementById('taskList');
+  var emptyEl = document.getElementById('taskEmpty');
   var addBtn = document.getElementById('addTask');
   var doneNum = document.getElementById('doneNum');
   var doneTotal = document.getElementById('doneTotal');
+  var tabsEl = document.getElementById('wkTabs');
+  var rangeEl = document.getElementById('wkRange');
+  var rollEl = document.getElementById('rollCard');
 
-  function saveTasks() { set(KEY.tasks, tasks); }
+  var actTasks = [];     /* 지금 화면에 그려 둔 주차의 목록 */
+  var pickMode = false;  /* 이월 안내에서 '골라서' 펼친 상태인가 */
+
+  function curKey() { return weekKey(viewY, viewM, curW); }
+  function curTasks() {
+    var k = curKey();
+    if (!Array.isArray(weeks[k])) weeks[k] = [];
+    return weeks[k];
+  }
+  function saveTasks() { set(STORE_WEEKS, weeks); }
+  function saveRoll() { set(STORE_ROLL, rolloverHandled); }
 
   function updateDone() {
     var done = 0;
-    for (var i = 0; i < tasks.length; i++) if (tasks[i].mark === 'o') done++;
+    for (var i = 0; i < actTasks.length; i++) if (actTasks[i].mark === 'o') done++;
     if (doneNum) doneNum.textContent = done;
-    if (doneTotal) doneTotal.textContent = tasks.length;
+    if (doneTotal) doneTotal.textContent = actTasks.length;
   }
 
   function paintMark(btn, task) {
@@ -855,9 +951,9 @@
     hl.addEventListener('blur', function () {
       var v = hl.textContent.replace(/\s+/g, ' ').trim();
       if (!v) {
-        var idx = tasks.indexOf(task);
-        if (idx >= 0 && tasks.length > 1) {
-          tasks.splice(idx, 1);
+        var idx = actTasks.indexOf(task);
+        if (idx >= 0 && actTasks.length > 1) {
+          actTasks.splice(idx, 1);
           saveTasks();
           renderTasks();
           updateDone();
@@ -883,10 +979,158 @@
     });
   }
 
+  /* 주차 탭 (달력의 한 줄 = 한 주) */
+  function renderWeekTabs() {
+    if (!tabsEl) return;
+    tabsEl.textContent = '';
+    var n = monthWeeks(viewY, viewM);
+    for (var i = 0; i < n; i++) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'wk-tab' + (i === curW ? ' on' : '');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', i === curW ? 'true' : 'false');
+      b.setAttribute('data-w', i);
+      b.textContent = (i + 1) + '주';
+      tabsEl.appendChild(b);
+    }
+    if (rangeEl) {
+      var r = weekRange(viewY, viewM, curW);
+      rangeEl.textContent = shortRange(r.start, r.end);
+    }
+  }
+
+  /* 직전 주에 못 끝낸 할 일 (아직 그 주의 이월을 묻지 않았을 때만) */
+  function rolloverInfo() {
+    var k = curKey();
+    if (rolloverHandled[k]) return null;
+    var p = prevWeek(viewY, viewM, curW);
+    var pk = weekKey(p.y, p.m, p.w);
+    var list = (weeks[pk] || []).filter(function (t) {
+      return t.text && t.text.replace(/\s/g, '') && t.mark !== 'o';
+    });
+    if (!list.length) return null;
+    var label = (p.y === viewY && p.m === viewM)
+      ? (p.w + 1) + '주'
+      : (p.m + 1) + '월 ' + (p.w + 1) + '주';
+    return { label: label, list: list };
+  }
+
+  function rollBtn(text, cls, fn) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    if (cls) b.className = cls;
+    b.textContent = text;
+    b.addEventListener('click', fn);
+    return b;
+  }
+
+  function renderRollover() {
+    if (!rollEl) return;
+    var info = rolloverInfo();
+    rollEl.textContent = '';
+    if (!info) { rollEl.hidden = true; pickMode = false; return; }
+    rollEl.hidden = false;
+
+    var msg = document.createElement('p');
+    msg.className = 'roll-msg';
+    msg.appendChild(document.createTextNode('지난주(' + info.label + ')에 못 끝낸 할 일 '));
+    var num = document.createElement('b');
+    num.textContent = info.list.length;
+    msg.appendChild(num);
+    msg.appendChild(document.createTextNode('개가 있어요.'));
+    msg.appendChild(document.createElement('br'));
+    msg.appendChild(document.createTextNode(
+      pickMode ? '이번 주로 가져올 것만 골라 줘.' : '이번 주로 가져올까요?'));
+    rollEl.appendChild(msg);
+
+    if (pickMode) {
+      var ul = document.createElement('ul');
+      ul.className = 'roll-list';
+      info.list.forEach(function (t, i) {
+        var li = document.createElement('li');
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        cb.id = 'rollpick' + i;
+        cb.setAttribute('data-i', i);
+        var cat = document.createElement('span');
+        cat.className = 'rl-cat';
+        cat.textContent = t.cat;
+        var lab = document.createElement('label');
+        lab.className = 'rl-txt';
+        lab.setAttribute('for', cb.id);
+        lab.textContent = t.text;
+        li.appendChild(cb);
+        li.appendChild(cat);
+        li.appendChild(lab);
+        ul.appendChild(li);
+      });
+      rollEl.appendChild(ul);
+    }
+
+    var acts = document.createElement('div');
+    acts.className = 'roll-actions';
+    if (pickMode) {
+      acts.appendChild(rollBtn('가져오기', 'primary', function () { carryPicked(info); }));
+      acts.appendChild(rollBtn('그만두기', '', function () { pickMode = false; renderRollover(); }));
+    } else {
+      acts.appendChild(rollBtn('전체 가져오기', 'primary', function () {
+        carryItems(info.list, true);
+      }));
+      acts.appendChild(rollBtn('골라서 가져오기', '', function () {
+        pickMode = true;
+        renderRollover();
+      }));
+      acts.appendChild(rollBtn('그냥 두기', '', function () {
+        rolloverHandled[curKey()] = true;
+        pickMode = false;
+        saveRoll();
+        renderTasks();
+      }));
+    }
+    rollEl.appendChild(acts);
+  }
+
+  /* 직전 주 항목을 이번 주로 복사한다. 원래 항목은 기록을 남기려고 '→'로 바꾼다. */
+  function carryItems(items, markSource) {
+    if (!items.length) {
+      rolloverHandled[curKey()] = true;
+      pickMode = false;
+      saveRoll();
+      renderTasks();
+      return;
+    }
+    var dest = curTasks();
+    var stamp = Date.now();
+    items.forEach(function (t, i) {
+      dest.push({ id: 'r' + stamp + i, cat: t.cat, text: t.text, hl: t.hl, mark: '' });
+      if (markSource) t.mark = 'r';
+    });
+    rolloverHandled[curKey()] = true;
+    pickMode = false;
+    saveTasks();
+    saveRoll();
+    renderTasks();
+  }
+
+  function carryPicked(info) {
+    var boxes = rollEl ? rollEl.querySelectorAll('.roll-list input[type="checkbox"]') : [];
+    var picked = [];
+    for (var i = 0; i < boxes.length; i++) {
+      if (!boxes[i].checked) continue;
+      var idx = parseInt(boxes[i].getAttribute('data-i'), 10);
+      if (info.list[idx]) picked.push(info.list[idx]);
+    }
+    carryItems(picked, true);
+  }
+
   function renderTasks() {
-    if (!listEl) return;
+    renderWeekTabs();
+    actTasks = curTasks();
+    if (!listEl) { updateDone(); renderRollover(); return; }
     listEl.textContent = '';
-    tasks.forEach(function (task) {
+    actTasks.forEach(function (task) {
       var li = document.createElement('li');
       li.className = 'task' + (task.mark === 'x' ? ' cancel' : '');
       li.setAttribute('data-id', task.id);
@@ -913,9 +1157,9 @@
       del.textContent = '✕';
       del.setAttribute('aria-label', '이 할 일 지우기');
       del.addEventListener('click', function () {
-        var idx = tasks.indexOf(task);
+        var idx = actTasks.indexOf(task);
         if (idx >= 0) {
-          tasks.splice(idx, 1);
+          actTasks.splice(idx, 1);
           saveTasks();
           renderTasks();
         }
@@ -933,7 +1177,22 @@
       listEl.appendChild(li);
       bindRow(li, task);
     });
+    if (emptyEl) emptyEl.hidden = actTasks.length > 0;
     updateDone();
+    renderRollover();
+  }
+
+  if (tabsEl) {
+    tabsEl.addEventListener('click', function (ev) {
+      var t = ev.target;
+      var b = t && t.closest ? t.closest('.wk-tab') : null;
+      if (!b) return;
+      var w = parseInt(b.getAttribute('data-w'), 10);
+      if (isNaN(w) || w === curW) return;
+      curW = w;
+      pickMode = false;
+      renderTasks();
+    });
   }
 
   renderTasks();
@@ -944,10 +1203,10 @@
         id: 't' + Date.now(),
         cat: '메모',
         text: '',
-        hl: COLORS[tasks.length % COLORS.length],
+        hl: COLORS[actTasks.length % COLORS.length],
         mark: ''
       };
-      tasks.push(task);
+      actTasks.push(task);
       saveTasks();
       renderTasks();
       var row = listEl.querySelector('[data-id="' + task.id + '"] .hl');
@@ -958,10 +1217,21 @@
   /* ── 클라우드 동기화(Firebase)에 넘기는 연결점 ────
      화면에 보이는 값을 내보내고, 다른 기기 값이 오면 화면·저장소에 반영한다.
      저장소 키는 그대로 두어 지금까지 쓰던 값이 첫 값이 된다. */
-  function plainTasks() {
-    return tasks.map(function (t) {
-      return { id: t.id, cat: t.cat, text: t.text, hl: t.hl, mark: t.mark };
+  function plainWeeks() {
+    var out = {};
+    Object.keys(weeks).forEach(function (k) {
+      out[k] = weeks[k].map(function (t) {
+        return { id: t.id, cat: t.cat, text: t.text, hl: t.hl, mark: t.mark };
+      });
     });
+    return out;
+  }
+  function plainRoll() {
+    var out = {};
+    Object.keys(rolloverHandled).forEach(function (k) {
+      if (rolloverHandled[k]) out[k] = true;
+    });
+    return out;
   }
   function isEditing() {
     var a = document.activeElement;
@@ -974,7 +1244,8 @@
     /* 지금 화면에 보이는 값 (처음 올릴 때와 전송할 때 쓴다) */
     snapshot: function () {
       return {
-        tasks: plainTasks(),
+        weeks: plainWeeks(),
+        rolloverHandled: plainRoll(),
         comment: commentEl ? commentEl.textContent.slice(0, 120) : '',
         postit: postitEl ? postitEl.textContent.slice(0, 200) : ''
       };
@@ -988,22 +1259,36 @@
       pendingRemote = null;
       applyingRemote = true;
       try {
-        if (Array.isArray(d.tasks)) {
-          var clean = d.tasks.filter(function (t) {
-            return t && typeof t === 'object' && typeof t.text === 'string';
-          }).map(function (t, i) {
-            return {
-              id: t.id || 'r' + i,
-              cat: typeof t.cat === 'string' ? t.cat : '메모',
-              text: t.text,
-              hl: COLORS.indexOf(t.hl) >= 0 ? t.hl : COLORS[i % COLORS.length],
-              mark: MARKS.indexOf(t.mark) >= 0 ? t.mark : ''
-            };
+        var redraw = false;
+        if (d.weeks && typeof d.weeks === 'object' && !Array.isArray(d.weeks)) {
+          var next = {};
+          Object.keys(d.weeks).forEach(function (k) {
+            var c = cleanTasks(d.weeks[k]);
+            if (c) next[k] = c;
           });
-          if (clean.length && JSON.stringify(clean) !== JSON.stringify(plainTasks())) {
-            tasks = clean;
-            setLocal(KEY.tasks, tasks);
-            renderTasks();
+          if (JSON.stringify(next) !== JSON.stringify(plainWeeks())) {
+            weeks = next;
+            setLocal(STORE_WEEKS, weeks);
+            redraw = true;
+          }
+        } else if (Array.isArray(d.tasks) && !Object.keys(weeks).length) {
+          /* 예전 한 목록만 올라와 있으면 이번 주 기록으로 옮긴다 */
+          var oldOnes = cleanTasks(d.tasks);
+          if (oldOnes && oldOnes.length) {
+            weeks[weekKey(viewY, viewM, curW)] = oldOnes;
+            setLocal(STORE_WEEKS, weeks);
+            redraw = true;
+          }
+        }
+        if (d.rolloverHandled && typeof d.rolloverHandled === 'object') {
+          var nextRoll = {};
+          Object.keys(d.rolloverHandled).forEach(function (k) {
+            if (d.rolloverHandled[k]) nextRoll[k] = true;
+          });
+          if (JSON.stringify(nextRoll) !== JSON.stringify(plainRoll())) {
+            rolloverHandled = nextRoll;
+            setLocal(STORE_ROLL, rolloverHandled);
+            redraw = true;
           }
         }
         if (typeof d.comment === 'string' && commentEl &&
@@ -1016,6 +1301,7 @@
           postitEl.textContent = d.postit;
           setLocal(KEY.postit, d.postit);
         }
+        if (redraw) renderTasks();
       } finally { applyingRemote = false; }
     }
   };
@@ -1095,8 +1381,6 @@
   var calPrev = document.getElementById('calPrev');
   var calNext = document.getElementById('calNext');
 
-  var viewY = today.getFullYear();
-  var viewM = today.getMonth();
   var selected = null;
 
   function endOf(e) { return e.end || e.date; }
@@ -1273,6 +1557,20 @@
     renderCalList();
   }
 
+  /* 달을 넘기면 그 달의 할 일 페이지도 함께 바뀐다 (매달 새 페이지) */
+  function goMonth(delta) {
+    var d = new Date(viewY, viewM + delta, 1);
+    viewY = d.getFullYear();
+    viewM = d.getMonth();
+    selected = null;
+    pickMode = false;
+    curW = (viewY === today.getFullYear() && viewM === today.getMonth())
+      ? weekIndex(viewY, viewM, today)
+      : 0;
+    renderCal();
+    renderTasks();
+  }
+
   if (calGrid) {
     calGrid.addEventListener('click', function (ev) {
       var t = ev.target;
@@ -1282,14 +1580,8 @@
       selected = (selected === k) ? null : k;
       renderCal();
     });
-    calPrev.addEventListener('click', function () {
-      var d = new Date(viewY, viewM - 1, 1);
-      viewY = d.getFullYear(); viewM = d.getMonth(); selected = null; renderCal();
-    });
-    calNext.addEventListener('click', function () {
-      var d = new Date(viewY, viewM + 1, 1);
-      viewY = d.getFullYear(); viewM = d.getMonth(); selected = null; renderCal();
-    });
+    calPrev.addEventListener('click', function () { goMonth(-1); });
+    calNext.addEventListener('click', function () { goMonth(1); });
     calClear.addEventListener('click', function () { selected = null; renderCal(); });
 
     renderCal();
@@ -1320,7 +1612,8 @@
     appId: '1:1071454217182:web:a518243754f734db10334f'
   };
   var KEYMAP = {
-    'chopidash.v5.tasks': 'tasks',
+    'chopidash.v6.weeks': 'weeks',
+    'chopidash.v6.rollover': 'rolloverHandled',
     'chopidash.v5.comment': 'comment',
     'chopidash.v5.postit': 'postit'
   };
@@ -1339,9 +1632,9 @@
     var stamp = Date.now();
     var patch = { updatedAt: stamp };
     keys.forEach(function (k) {
-      if (k === 'tasks') patch.tasks = s.tasks;
-      else if (k === 'comment') patch.comment = s.comment;
-      else if (k === 'postit') patch.postit = s.postit;
+      var field = KEYMAP[k];
+      if (!field) return;
+      if (Object.prototype.hasOwnProperty.call(s, field)) patch[field] = s[field];
     });
     try {
       var p = root.update(patch);
@@ -1386,7 +1679,8 @@
         try {
           var stamp = Date.now();
           var p = root.set({
-            tasks: s.tasks, comment: s.comment, postit: s.postit, updatedAt: stamp
+            weeks: s.weeks, rolloverHandled: s.rolloverHandled,
+            comment: s.comment, postit: s.postit, updatedAt: stamp
           });
           if (p && p.catch) p.catch(function () {});
           lastPushAt = stamp;
@@ -1398,7 +1692,8 @@
     /* 앱을 다시 열었을 때 밀린 변경을 올린다 */
     window.addEventListener('online', function () {
       if (!active) return;
-      dirtyKeys.tasks = 1; dirtyKeys.comment = 1; dirtyKeys.postit = 1;
+      dirtyKeys = { 'chopidash.v6.weeks': 1, 'chopidash.v6.rollover': 1,
+                    'chopidash.v5.comment': 1, 'chopidash.v5.postit': 1 };
       clearTimeout(timer);
       timer = setTimeout(flush, 300);
     });
