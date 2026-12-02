@@ -1,6 +1,6 @@
 {
-  "name": "초이의 대시보드",
-  "short_name": "초이 대시보드",
+  "name": "초피다이어리",
+  "short_name": "초피다이어리",
   "description": "초이의 체크리스트와 달력 속지",
   "start_url": "./index.html",
   "scope": "./",
