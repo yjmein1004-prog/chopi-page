@@ -18,6 +18,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="초이 대시보드">
+
+<!-- 글꼴: 하다 라운드 (Hada Type, SIL OFL 1.1) — 버전 고정 CDN -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/hada0127/hada-type@v2026.10.17.1/css/hada-round.css">
 <style>
   :root{
     /* 흰 종이와 잉크 */
@@ -37,11 +41,15 @@
     --hl-pink:#fbd0da;
     --hl-coral:#fbd8c6;
     --hl-lav:#ddd5f4;
-    --font-body:'Gowun Dodum','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',system-ui,-apple-system,sans-serif;
-    --font-hand:'Nanum Pen Script','Gowun Dodum','Apple SD Gothic Neo','Malgun Gothic',cursive,sans-serif;
-    --font-num:'Helvetica Neue',Helvetica,Arial,'Apple SD Gothic Neo',system-ui,sans-serif;
+    /* 화면 글꼴: 하다 라운드 (Hada Round) */
+    --font-ui:'Hada Round',-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    --font-body:var(--font-ui);
+    --font-hand:var(--font-ui);
+    --font-num:var(--font-ui);
   }
   *{box-sizing:border-box}
+  /* 입력창·버튼처럼 글꼴을 물려받지 않는 요소까지 같은 글꼴로 */
+  html,body,button,input,select,textarea,[contenteditable]{font-family:var(--font-ui)}
   html{-webkit-text-size-adjust:100%}
   body{
     margin:0;min-height:100vh;
