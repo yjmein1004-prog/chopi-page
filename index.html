@@ -73,13 +73,17 @@
   /* ── 왼쪽 더블 링 스프링 ─────────────────────────── */
   .bind{
     position:absolute;left:-10px;top:6px;bottom:6px;width:17px;z-index:4;
-    pointer-events:none;border-radius:10px;
-    background:repeating-linear-gradient(180deg,
-      transparent 0 1px,
-      #a9a8a2 1px 2px, #f6f5f1 2px 3px, #8b8a84 3px 4px, transparent 4px 6px,
-      #a9a8a2 6px 7px, #f6f5f1 7px 8px, #8b8a84 8px 9px, transparent 9px 26px);
-    filter:drop-shadow(0 1px 1px rgba(0,0,0,.22));
+    display:flex;flex-direction:column;align-items:center;gap:16px;
+    padding-top:1px;overflow:hidden;pointer-events:none;
   }
+  .bind i{position:relative;display:block;flex:0 0 10px;width:100%;height:10px}
+  .bind i::before,.bind i::after{
+    content:"";position:absolute;left:0;right:0;height:4px;border-radius:2.5px;
+    background:linear-gradient(180deg,#fbfbfa 0%,#cfcec9 30%,#96958f 58%,#e8e7e2 82%,#fff 100%);
+    box-shadow:0 1px 2px rgba(0,0,0,.22), inset 0 0 1px rgba(255,255,255,.9);
+  }
+  .bind i::before{top:0}
+  .bind i::after{bottom:0}
 
   /* ── 흰 종이 한 장 ──────────────────────────────── */
   .sheet{
@@ -96,8 +100,8 @@
   }
   /* 스프링이 지나가는 구멍 */
   .sheet::before{
-    content:"";position:absolute;left:0;top:6px;bottom:6px;width:12px;pointer-events:none;
-    background-image:radial-gradient(ellipse 2.7px 2px at 6px 5px, rgba(78,72,64,.5), rgba(78,72,64,0) 72%);
+    content:"";position:absolute;left:0;top:0;bottom:0;width:12px;pointer-events:none;
+    background-image:radial-gradient(ellipse 2.6px 2px at 6px 12px, rgba(74,68,60,.55), rgba(74,68,60,0) 74%);
     background-size:12px 26px;background-repeat:repeat-y;
   }
 
@@ -352,7 +356,7 @@
     body{padding:24px 18px 40px}
     .sheet{padding:20px 26px 16px 30px;min-height:600px}
     .bind{left:-12px;width:20px}
-    .sheet::before{width:14px;background-image:radial-gradient(ellipse 3px 2.2px at 7px 5px, rgba(78,72,64,.5), rgba(78,72,64,0) 72%);background-size:14px 26px}
+    .sheet::before{width:14px;background-image:radial-gradient(ellipse 3px 2.2px at 7px 12px, rgba(74,68,60,.55), rgba(74,68,60,0) 74%);background-size:14px 26px}
     .task{grid-template-columns:52px minmax(0,1fr) 40px;height:32px}
     .memo-zone{height:124px;background-image:repeating-linear-gradient(180deg, transparent 0 31px, var(--rule) 31px 32px)}
     .task .hl{font-size:12.5px}
@@ -756,6 +760,18 @@
     });
   }
 
+  /* ── 왼쪽 더블 링 스프링 (속지 높이에 맞춰 다시 그린다) ── */
+  var bindEl = document.querySelector('.bind');
+  function buildBind() {
+    if (!bindEl) return;
+    var h = bindEl.clientHeight;
+    var n = Math.max(8, Math.floor((h - 8) / 26));
+    if (bindEl.childElementCount === n) return;
+    bindEl.textContent = '';
+    for (var i = 0; i < n; i++) bindEl.appendChild(document.createElement('i'));
+  }
+  window.addEventListener('resize', function () { setTimeout(buildBind, 120); });
+
   /* ── 속지 전환 ─────────────────────────────────── */
   var tabButtons = document.querySelectorAll('.idx');
   var sheets = {
@@ -774,6 +790,7 @@
     }
     set(KEY.sheet, name);
     if (name === 'calendar') renderCal();
+    buildBind();
   }
 
   for (var tb = 0; tb < tabButtons.length; tb++) {
