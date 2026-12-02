@@ -119,20 +119,20 @@
 
   /* ── 머리말 표 ──────────────────────────────────── */
   .head{border-bottom:2px solid #2a2a27}
-  .hrow{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+  .hrow{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
   .hrow + .hrow{border-top:1px solid var(--hair)}
   .cell{padding:6px 0 7px;min-width:0}
   .hrow .cell + .cell{border-left:1px solid #eeedea;padding-left:9px}
   .c-date{position:relative}
-  .date-line{display:flex;align-items:baseline;gap:6px;margin:4px 0 0}
+  .date-line{display:flex;align-items:baseline;gap:6px;margin:4px 0 0;white-space:nowrap}
   .date-num{
     font-family:var(--font-num);font-weight:300;letter-spacing:.02em;line-height:1.06;color:#1e1e1c;
-    font-size:clamp(19px,5.6vw,27px);
+    font-size:clamp(17px,5.1vw,27px);
     background:linear-gradient(transparent 64%, #f8ced3 64%, #f8ced3 93%, transparent 93%);
   }
   .date-dow{
     font-family:var(--font-num);font-weight:400;letter-spacing:.03em;line-height:1.06;color:var(--coral);
-    font-size:clamp(19px,5.6vw,27px);
+    font-size:clamp(17px,5.1vw,27px);
   }
   .star{
     position:absolute;right:-6px;top:-4px;width:clamp(18px,5.4vw,25px);height:auto;
@@ -447,7 +447,7 @@
         <div class="cell c-date">
           <span class="lbl">DATE</span>
           <div class="date-line">
-            <span class="date-num" id="dateNum">20261202</span>
+            <span class="date-num" id="dateNum">2026. 12. 02</span>
             <span class="date-dow" id="dateDow">WED</span>
           </div>
           <svg class="star" viewBox="0 0 24 24" aria-hidden="true">
@@ -574,7 +574,7 @@
 
   var dateNum = document.getElementById('dateNum');
   var dateDow = document.getElementById('dateDow');
-  if (dateNum) dateNum.textContent = '' + today.getFullYear() + pad(today.getMonth() + 1) + pad(today.getDate());
+  if (dateNum) dateNum.textContent = today.getFullYear() + '. ' + pad(today.getMonth() + 1) + '. ' + pad(today.getDate());
   if (dateDow) dateDow.textContent = WD[today.getDay()];
 
   /* ── D-DAY (날짜로 자동 계산) ───────────────────── */
