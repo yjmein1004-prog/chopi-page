@@ -1,7 +1,7 @@
 /* 초이의 대시보드 — 오프라인에서도 열리게 하는 캐시 우선 서비스 워커 */
 /* index.html이나 그림을 고친 뒤에는 아래 CACHE_VERSION을 v7, v8로 올려 주세요.
    그래야 폰에 예전 화면이 남지 않습니다. */
-const CACHE_VERSION = 'v13';
+const CACHE_VERSION = 'v14';
 const CACHE_NAME = 'choi-dashboard-' + CACHE_VERSION;
 
 /* 캐시할 파일: 대시보드 본문, 매니페스트, 그림/아이콘 */
@@ -37,7 +37,9 @@ self.addEventListener('activate', (event) => {
 });
 
 /* 요청: 화면(문서)은 항상 네트워크 최신을 먼저 보고, 실패할 때만 캐시를 쓴다.
-   그림·아이콘 같은 파일은 캐시를 먼저 주고 뒤에서 조용히 갱신한다. */
+   그림·아이콘 같은 파일은 캐시를 먼저 주고 뒤에서 조용히 갱신한다.
+   같은 출처(우리 사이트) 요청만 다룬다 — Firebase(gstatic/firebaseio) 같은
+   바깥 요청은 그대로 네트워크로 흘려보내 실시간 동기화를 막지 않는다. */
 self.addEventListener('fetch', (event) => {
   const req = event.request;
 

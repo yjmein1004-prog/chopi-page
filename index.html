@@ -570,8 +570,18 @@
       return JSON.parse(raw);
     } catch (e) { return fallback; }
   }
-  function set(key, value) {
+  /* 저장은 늘 localStorage에 먼저 한다(인터넷이 없어도 그대로 동작).
+     클라우드 동기화가 연결돼 있으면 같은 값을 Firebase에도 보낸다. */
+  var cloudPush = null;       // 동기화 스크립트가 붙이는 전송 함수
+  var applyingRemote = false; // 다른 기기 값을 화면에 반영하는 중인가
+  function setLocal(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+  function set(key, value) {
+    setLocal(key, value);
+    if (cloudPush && !applyingRemote) {
+      try { cloudPush(key, value); } catch (e) {}
+    }
   }
 
   /* ── 오늘 날짜 ─────────────────────────────────── */
@@ -860,6 +870,78 @@
     });
   }
 
+  /* ── 클라우드 동기화(Firebase)에 넘기는 연결점 ────
+     화면에 보이는 값을 내보내고, 다른 기기 값이 오면 화면·저장소에 반영한다.
+     저장소 키는 그대로 두어 지금까지 쓰던 값이 첫 값이 된다. */
+  function plainTasks() {
+    return tasks.map(function (t) {
+      return { id: t.id, cat: t.cat, text: t.text, hl: t.hl, mark: t.mark };
+    });
+  }
+  function isEditing() {
+    var a = document.activeElement;
+    return !!(a && a.isContentEditable);
+  }
+  var pendingRemote = null;
+
+  window.chopiSync = {
+    /* 지금 화면에 보이는 값 (처음 올릴 때와 전송할 때 쓴다) */
+    snapshot: function () {
+      return {
+        tasks: plainTasks(),
+        comment: commentEl ? commentEl.textContent.slice(0, 120) : '',
+        postit: postitEl ? postitEl.textContent.slice(0, 200) : ''
+      };
+    },
+    /* 동기화 전송 함수 등록 */
+    connect: function (push) { cloudPush = push; },
+    /* 다른 기기의 값이 도착했을 때 */
+    apply: function (d) {
+      if (!d || typeof d !== 'object') return;
+      if (isEditing()) { pendingRemote = d; return; }
+      pendingRemote = null;
+      applyingRemote = true;
+      try {
+        if (Array.isArray(d.tasks)) {
+          var clean = d.tasks.filter(function (t) {
+            return t && typeof t === 'object' && typeof t.text === 'string';
+          }).map(function (t, i) {
+            return {
+              id: t.id || 'r' + i,
+              cat: typeof t.cat === 'string' ? t.cat : '메모',
+              text: t.text,
+              hl: COLORS.indexOf(t.hl) >= 0 ? t.hl : COLORS[i % COLORS.length],
+              mark: MARKS.indexOf(t.mark) >= 0 ? t.mark : ''
+            };
+          });
+          if (clean.length && JSON.stringify(clean) !== JSON.stringify(plainTasks())) {
+            tasks = clean;
+            setLocal(KEY.tasks, tasks);
+            renderTasks();
+          }
+        }
+        if (typeof d.comment === 'string' && commentEl &&
+            commentEl.textContent !== d.comment && document.activeElement !== commentEl) {
+          commentEl.textContent = d.comment;
+          setLocal(KEY.comment, d.comment);
+        }
+        if (typeof d.postit === 'string' && postitEl &&
+            postitEl.textContent !== d.postit && document.activeElement !== postitEl) {
+          postitEl.textContent = d.postit;
+          setLocal(KEY.postit, d.postit);
+        }
+      } finally { applyingRemote = false; }
+    }
+  };
+
+  /* 쓰던 칸에서 손을 떼면 그동안 미뤄 둔 다른 기기 값을 반영한다 */
+  document.addEventListener('focusout', function () {
+    if (!pendingRemote) return;
+    setTimeout(function () {
+      if (pendingRemote && !isEditing() && window.chopiSync) window.chopiSync.apply(pendingRemote);
+    }, 400);
+  });
+
   /* ── 왼쪽 더블 링 스프링 (속지 높이에 맞춰 다시 그린다) ── */
   var bindEl = document.querySelector('.bind');
   function buildBind() {
@@ -1127,6 +1209,96 @@
   /* 처음 한 번 스프링 링과 달력을 그려 둔다 (한 장에 둘 다 보인다) */
   setTimeout(buildBind, 0);
 })();
+</script>
+
+<!-- Firebase Realtime Database (무료 Spark) — 기기끼리 실시간 동기화 -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js" defer></script>
+<script>
+/* ── 초피다이어리 클라우드 동기화 ─────────────────
+   localStorage를 계속 첫 저장소로 쓰고, 연결되면 `chopidiary/main`과
+   양방향으로 맞춘다. 인터넷이 없거나 SDK가 안 실리면 조용히 쉰다. */
+window.addEventListener('load', function () {
+  'use strict';
+  var CFG = {
+    apiKey: 'AIzaSyBQLrWRWE3WW3RPfiw165hivtVWwSMhr68',
+    authDomain: 'chopi-diary.firebaseapp.com',
+    databaseURL: 'https://chopi-diary-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'chopi-diary',
+    storageBucket: 'chopi-diary.firebasestorage.app',
+    messagingSenderId: '1071454217182',
+    appId: '1:1071454217182:web:a518243754f734db10334f'
+  };
+  var PATH = 'chopidiary/main';
+  var KEYMAP = {
+    'chopidash.v5.tasks': 'tasks',
+    'chopidash.v5.comment': 'comment',
+    'chopidash.v5.postit': 'postit'
+  };
+
+  var sync = window.chopiSync;
+  if (!sync || !window.firebase || !window.firebase.initializeApp) return;
+
+  var root, dirtyKeys = {}, timer = null;
+  try {
+    if (!window.firebase.apps || !window.firebase.apps.length) {
+      window.firebase.initializeApp(CFG);
+    }
+    root = window.firebase.database().ref(PATH);
+  } catch (e) { return; }
+
+  /* 모은 변경을 한 번에 올린다 (타이핑 중 과도한 요청을 막으려 조금 모은다) */
+  function flush() {
+    var keys = Object.keys(dirtyKeys);
+    dirtyKeys = {};
+    if (!keys.length) return;
+    var s = sync.snapshot();
+    var patch = { updatedAt: Date.now() };
+    keys.forEach(function (k) {
+      if (k === 'tasks') patch.tasks = s.tasks;
+      else if (k === 'comment') patch.comment = s.comment;
+      else if (k === 'postit') patch.postit = s.postit;
+    });
+    try {
+      var p = root.update(patch);
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+
+  sync.connect(function (storageKey) {
+    var k = KEYMAP[storageKey];
+    if (!k) return;
+    dirtyKeys[k] = 1;
+    clearTimeout(timer);
+    timer = setTimeout(flush, 700);
+  });
+
+  var first = true;
+  root.on('value', function (snap) {
+    var val = snap.val();
+    if (val && typeof val === 'object') {
+      /* 이미 클라우드에 값이 있으면 그 값을 먼저 따른다 */
+      sync.apply(val);
+    } else if (first) {
+      /* 처음이라 비어 있으면 지금 화면 값을 올려 둔다 */
+      var s = sync.snapshot();
+      try {
+        var p = root.set({
+          tasks: s.tasks, comment: s.comment, postit: s.postit, updatedAt: Date.now()
+        });
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) {}
+    }
+    first = false;
+  }, function () { /* 연결 실패해도 화면은 localStorage로 계속 동작한다 */ });
+
+  /* 앱을 다시 열었을 때 밀린 변경을 올린다 */
+  window.addEventListener('online', function () {
+    dirtyKeys.tasks = 1; dirtyKeys.comment = 1; dirtyKeys.postit = 1;
+    clearTimeout(timer);
+    timer = setTimeout(flush, 300);
+  });
+});
 </script>
 
 <script>
