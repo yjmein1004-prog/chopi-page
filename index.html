@@ -1271,7 +1271,8 @@
       applyingRemote = true;
       try {
         var redraw = false;
-        if (d.weeks && typeof d.weeks === 'object' && !Array.isArray(d.weeks)) {
+        var fullPayload = !!(d.weeks && typeof d.weeks === 'object' && !Array.isArray(d.weeks));
+        if (fullPayload) {
           var next = {};
           Object.keys(d.weeks).forEach(function (k) {
             var c = cleanTasks(d.weeks[k]);
@@ -1291,10 +1292,13 @@
             redraw = true;
           }
         }
-        if (d.rolloverHandled && typeof d.rolloverHandled === 'object') {
+        /* 새 구조로 올라온 값이면 처리한 주 목록도 그 값을 따른다(비어 있으면 비운다) */
+        if (fullPayload || (d.rolloverHandled && typeof d.rolloverHandled === 'object')) {
+          var srcRoll = (d.rolloverHandled && typeof d.rolloverHandled === 'object')
+            ? d.rolloverHandled : {};
           var nextRoll = {};
-          Object.keys(d.rolloverHandled).forEach(function (k) {
-            if (d.rolloverHandled[k]) nextRoll[k] = true;
+          Object.keys(srcRoll).forEach(function (k) {
+            if (srcRoll[k]) nextRoll[k] = true;
           });
           if (JSON.stringify(nextRoll) !== JSON.stringify(plainRoll())) {
             rolloverHandled = nextRoll;
