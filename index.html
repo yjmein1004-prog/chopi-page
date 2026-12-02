@@ -318,11 +318,12 @@
     transform:rotate(-8deg) scaleX(1.04);
   }
   .cell-day.sel{background:#fffbe4}
+  .cell-day.ev .num{font-weight:700}
   /* 여러 날 일정: 파스텔 막대가 칸을 넘어 이어지고, 첫 칸에만 이름이 붙는다 */
   .bars{display:flex;flex-direction:column;gap:1px;width:100%;margin-top:2px;padding:0 1px}
   .bar{
-    display:block;height:11px;padding:0 2px;border-radius:3px;
-    font-size:7px;line-height:11px;letter-spacing:-.03em;
+    display:block;height:12px;padding:0 2px;border-radius:3px;
+    font-size:7.5px;line-height:12px;letter-spacing:-.04em;
     color:#5b4a4d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
     text-align:left;
   }
@@ -400,8 +401,8 @@
     .task .cat{font-size:9.5px}
     .postit{width:124px;min-height:108px;font-size:13px}
     .link{font-size:10.5px;min-height:46px}
-    .cell-day{min-height:62px}
-    .bar{height:12px;line-height:12px;font-size:7.5px}
+    .cell-day{min-height:64px}
+    .bar{height:13px;line-height:13px;font-size:8px}
     .idx{font-size:11.5px;padding:8px 16px 7px}
   }
 </style>
@@ -1056,7 +1057,8 @@
           if (hit) {
             if (!(hit.date === k || dow === 0)) bar.className += ' cont-l';
             if (!(endOf(hit) === k || dow === 6)) bar.className += ' cont-r';
-            if (hit.date === k) bar.textContent = hit.mini || hit.title;
+            /* 주가 바뀌어도 이름이 보이게 매주 첫 칸(일요일)에도 붙인다 */
+            if (hit.date === k || dow === 0) bar.textContent = hit.mini || hit.title;
           }
           bars.appendChild(bar);
         }
