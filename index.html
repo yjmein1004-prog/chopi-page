@@ -1435,6 +1435,11 @@
     { date: '2026-12-02', time: '18:30', title: '울산직장학사', tag: '약속', c: 'lav', mini: '직장학사' },
     { date: '2026-12-03', time: '12:00', title: '결그린 리터치', tag: '예약', c: 'pink', mini: '리터치' },
     { date: '2026-12-04', time: '18:00', title: '핀 하이 송년회', sub: '보람컨벤션', tag: '모임', c: 'yellow', mini: '송년회' },
+    /* 이번 주 저녁 메뉴 (notes/dinner-menu-2026-12-07-week.md) — 달력에만 보이고 할 일에는 넣지 않는다 */
+    { date: '2026-12-08', title: '저녁: 간장불고기', sub: '미역국 · 어묵볶음 · 오이무침', tag: '저녁', c: 'yellow', mini: '불고기', noTodo: true },
+    { date: '2026-12-09', title: '저녁: 닭볶음탕', sub: '시금치나물 · 무생채', tag: '저녁', c: 'yellow', mini: '닭볶음탕', noTodo: true },
+    { date: '2026-12-10', title: '저녁: 고등어구이', sub: '된장찌개 · 멸치볶음 · 깍두기', tag: '저녁', c: 'yellow', mini: '고등어구이', noTodo: true },
+    { date: '2026-12-11', title: '저녁: 잡채', sub: '계란파국 · 김 · 단무지', tag: '저녁', c: 'yellow', mini: '잡채', noTodo: true },
     { date: '2026-12-14', time: '17:30', title: '오브헤어', tag: '예약', c: 'mint', mini: '오브헤어' },
     { date: '2026-12-18', time: '20:00', title: '신흥회', sub: '테네이', tag: '모임', c: 'lav', mini: '신흥회' },
     { date: '2026-12-22', time: '17:30', title: '부서 회식', tag: '모임', c: 'sky', mini: '회식' },
@@ -1521,6 +1526,8 @@
     var added = 0;
     for (var i = 0; i < EVENTS.length; i++) {
       var e = EVENTS[i];
+      /* 저녁 메뉴 같은 항목은 달력에만 두고 주간 할 일 목록에는 넣지 않는다 */
+      if (e.noTodo) continue;
       if (!e.evKey) e.evKey = evKeyOf(e);
       var d0 = parseISO(e.date);
       /* 시작일이 이 달에 있는 일정만 — 여러 날 일정도 한 주에만 들어가게 */
