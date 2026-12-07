@@ -816,7 +816,8 @@
   }
   if (commentEl) {
     var savedComment = get(KEY.comment, null);
-    if (savedComment === OLD_COMMENT_DEFAULT) {
+    /* 예전 기본 문구이거나 지난 글귀가 그대로 저장돼 있으면 오늘의 글귀로 바꿔 보여 준다 */
+    if (savedComment === OLD_COMMENT_DEFAULT || QUOTES.indexOf(savedComment) >= 0) {
       savedComment = null;
       try { localStorage.removeItem(KEY.comment); } catch (e) {}
     }
@@ -1366,7 +1367,8 @@
             redraw = true;
           }
         }
-        if (typeof d.comment === 'string' && commentEl &&
+        /* 지난 글귀가 다른 기기(DB)에 남아 있어도 오늘의 글귀를 덮지 않는다 */
+        if (typeof d.comment === 'string' && QUOTES.indexOf(d.comment) < 0 && commentEl &&
             commentEl.value !== d.comment && document.activeElement !== commentEl) {
           commentEl.value = d.comment;
           setLocal(KEY.comment, d.comment);
