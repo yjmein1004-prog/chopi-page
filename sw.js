@@ -1,7 +1,7 @@
 /* 초이의 대시보드 — 오프라인에서도 열리게 하는 캐시 우선 서비스 워커 */
 /* index.html이나 그림을 고친 뒤에는 아래 CACHE_VERSION을 v7, v8로 올려 주세요.
    그래야 폰에 예전 화면이 남지 않습니다. */
-const CACHE_VERSION = 'v27';
+const CACHE_VERSION = 'v28';
 const CACHE_NAME = 'choi-dashboard-' + CACHE_VERSION;
 
 /* 캐시할 파일: 대시보드 본문, 매니페스트, 그림/아이콘 */
