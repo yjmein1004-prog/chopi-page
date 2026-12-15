@@ -445,6 +445,37 @@
   .cal-tag.c-lav{color:#5b5288}
   .cal-tag.c-yellow{color:#7a6a2c}
   .cal-empty{margin:8px 0;font-size:10.5px;color:#a3a29d}
+  /* 날짜 메모: 칸 오른쪽 위 작은 점 + 날짜 아래 메모 입력창 */
+  .cell-day .memo-dot{
+    position:absolute;top:4px;right:4px;width:4px;height:4px;border-radius:50%;
+    background:var(--coral);opacity:.8;
+  }
+  .cal-memo{margin-top:8px}
+  .cal-memo-head{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding-top:7px;border-top:1px solid #2a2a27;
+    font-size:9px;letter-spacing:.04em;color:#8f8e89;
+  }
+  .cal-memo-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cal-memo-clear{
+    flex:0 0 auto;padding:0;border:0;background:transparent;font:inherit;font-size:9px;
+    color:var(--coral);cursor:pointer;text-decoration:underline;
+  }
+  .cal-memo-input{
+    display:block;width:100%;max-width:100%;margin-top:5px;padding:6px 7px;
+    border:1px dashed #d8cfc2;border-radius:2px;background:#fffdf7;
+    font-family:var(--font-ui);font-size:11.5px;line-height:1.55;color:#2a2a27;
+    resize:none;overflow:hidden;
+  }
+  .cal-memo-input:focus{outline:none;border-style:solid;border-color:#e3b3a7;background:#fffdf3}
+  .cal-memo-input::placeholder{color:#b5b0a5}
+  .cal-item.memo-item{
+    width:100%;border:0;border-bottom:1px solid var(--rule);background:transparent;
+    font:inherit;color:inherit;text-align:left;cursor:pointer;
+    -webkit-appearance:none;appearance:none;
+  }
+  .cal-item.memo-item .cal-title{color:#4a4a47}
+  .cal-tag.memo-tag{background:#fdece8;color:#b8402f}
 
   /* ── 잠금 화면 ─────────────────────────────────── */
   body.locked{overflow:hidden}
@@ -658,6 +689,15 @@
       <button type="button" class="cal-clear" id="calClear" hidden>전체 보기</button>
     </div>
     <div class="cal-list" id="calList"></div>
+
+    <div class="cal-memo" id="calMemoBox" hidden>
+      <div class="cal-memo-head">
+        <span class="cal-memo-title" id="calMemoTitle">📝 메모</span>
+        <button type="button" class="cal-memo-clear" id="calMemoClear" hidden>지우기</button>
+      </div>
+      <textarea class="cal-memo-input" id="calMemoInput" rows="2" maxlength="200"
+                placeholder="이 날의 간단한 메모를 적어 두세요…" aria-label="날짜 메모"></textarea>
+    </div>
 
     </section>
    </div>
@@ -892,6 +932,7 @@
   var STORE_ROLL = 'chopidash.v6.rollover';    /* 이월 질문을 이미 처리한 주 */
   var STORE_DISMISSED = 'chopidash.v6.dismissed'; /* 지운 일정 할 일의 evKey */
   var STORE_OLD_TASKS = 'chopidash.v5.tasks';  /* 예전 한 목록 (옮겨 오기용) */
+  var STORE_MEMOS = 'chopidash.v6.calMemos';  /* 달력 날짜 메모 { 'YYYY-MM-DD': '내용' } */
 
   var viewY = today.getFullYear();               /* 달력이 보여 주는 달 */
   var viewM = today.getMonth();
@@ -920,6 +961,22 @@
       if (savedDis[k]) dismissedEvents[k] = true;
     });
   }
+  /* 달력 날짜를 눌러 적는 짧은 메모 (하루 200자, 빈 값은 키를 두지 않는다) */
+  function cleanMemos(src) {
+    var out = {};
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+    Object.keys(src).forEach(function (k) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+      var v = src[k];
+      if (typeof v !== 'string') return;
+      v = v.replace(/^\s+|\s+$/g, '').slice(0, 200);
+      if (!v) return;
+      out[k] = v;
+    });
+    return out;
+  }
+  var calMemos = cleanMemos(get(STORE_MEMOS, {}));
+
   /* 예전 한 목록만 있는 기기·DB는 이번 주 기록으로 옮겨 온다 */
   if (!Object.keys(weeks).length) {
     var oldTasks = cleanTasks(get(STORE_OLD_TASKS, null));
@@ -1286,6 +1343,13 @@
     });
     return out;
   }
+  function plainMemos() {
+    var out = {};
+    Object.keys(calMemos).forEach(function (k) {
+      if (calMemos[k]) out[k] = calMemos[k];
+    });
+    return out;
+  }
   function plainDismissed() {
     var out = {};
     Object.keys(dismissedEvents).forEach(function (k) {
@@ -1305,6 +1369,12 @@
     if (!a) return false;
     return !!(a.isContentEditable || a.tagName === 'TEXTAREA' || a.tagName === 'INPUT');
   }
+  /* 다른 기기에서 온 메모를 화면에 반영한다 (입력 중인 칸의 글은 유지) */
+  function applyMemoRedraw(memoSync) {
+    if (!memoSync) return;
+    if (memoInput && document.activeElement === memoInput) refreshMemoDots();
+    else renderCal();
+  }
   var pendingRemote = null;
   var pendingTick = 0;  // 미뤄 둔 다른 기기 값이 도착했을 때의 번호 (localTick과 비교)
 
@@ -1313,6 +1383,7 @@
     snapshot: function () {
       return {
         weeks: plainWeeks(),
+        calMemos: plainMemos(),
         dismissedEvents: plainDismissed(),
         rolloverHandled: plainRoll(),
         comment: commentEl ? commentEl.value.slice(0, 120) : '',
@@ -1327,7 +1398,20 @@
       /* 내가 방금 고친 것보다 오래된(먼저 만들어진) 값이면 화면을 되돌리지 않는다 */
       if (typeof d.updatedAt === 'number' && lastLocalAt &&
           d.updatedAt < lastLocalAt - 1500) return;
-      if (isEditing()) { pendingRemote = d; pendingTick = localTick; return; }
+      /* 달력 메모: 지금 메모를 치는 중이면 글은 건드리지 않고 점 표시만 맞춘다 */
+      var memoSync = false;
+      if (d.calMemos && typeof d.calMemos === 'object' && !Array.isArray(d.calMemos)) {
+        var nextMemos = cleanMemos(d.calMemos);
+        if (JSON.stringify(nextMemos) !== JSON.stringify(calMemos)) {
+          calMemos = nextMemos;
+          setLocal(STORE_MEMOS, calMemos);
+          memoSync = true;
+        }
+      }
+      if (isEditing()) {
+        applyMemoRedraw(memoSync);
+        pendingRemote = d; pendingTick = localTick; return;
+      }
       pendingRemote = null;
       applyingRemote = true;
       try {
@@ -1398,6 +1482,7 @@
         }
         if (redraw) renderTasks();
       } finally { applyingRemote = false; }
+      applyMemoRedraw(memoSync);
       /* 다른 기기에서 온 목록에 이 달의 달력 일정도 채워 둔다 (체크 상태는 건드리지 않는다) */
       if (ensureEventsForView()) renderTasks();
     }
@@ -1592,6 +1677,10 @@
   var calClear = document.getElementById('calClear');
   var calPrev = document.getElementById('calPrev');
   var calNext = document.getElementById('calNext');
+  var memoBox = document.getElementById('calMemoBox');
+  var memoTitle = document.getElementById('calMemoTitle');
+  var memoClear = document.getElementById('calMemoClear');
+  var memoInput = document.getElementById('calMemoInput');
 
   var selected = null;
 
@@ -1683,6 +1772,75 @@
     return row;
   }
 
+  /* 메모가 있는 날은 달력 칸 오른쪽 위에 작은 점을 붙인다 (칸 전체를 다시 그리지 않고 점만 맞춘다) */
+  function refreshMemoDots() {
+    if (!calGrid) return;
+    var cells = calGrid.querySelectorAll('button.cell-day');
+    for (var i = 0; i < cells.length; i++) {
+      var k = cells[i].getAttribute('data-date');
+      var on = !!(k && calMemos[k]);
+      var dot = cells[i].querySelector('.memo-dot');
+      if (on && !dot) {
+        dot = document.createElement('span');
+        dot.className = 'memo-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        cells[i].appendChild(dot);
+      } else if (!on && dot) {
+        dot.parentNode.removeChild(dot);
+      }
+      cells[i].classList.toggle('has-memo', on);
+    }
+  }
+
+  function fitMemoInput() {
+    if (!memoInput) return;
+    memoInput.style.height = 'auto';
+    var h = memoInput.scrollHeight;
+    memoInput.style.height = (h < 34 ? 34 : h) + 'px';
+  }
+
+  function renderMemoBox() {
+    if (!memoBox) return;
+    if (!selected) { memoBox.hidden = true; return; }
+    memoBox.hidden = false;
+    var p = selected.split('-');
+    memoTitle.textContent = '📝 ' + (+p[1]) + '월 ' + (+p[2]) + '일 메모';
+    if (document.activeElement !== memoInput) memoInput.value = calMemos[selected] || '';
+    fitMemoInput();
+    memoClear.hidden = !(memoInput.value && memoInput.value.trim());
+  }
+
+  /* 달력 아래 월 목록에 끼우는 메모 줄 — 누르면 그 날짜를 골라 바로 고칠 수 있다 */
+  function memoRow(k, withDate) {
+    var row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'cal-item memo-item';
+    row.setAttribute('aria-label', shortDate(k) + ' 메모: ' + calMemos[k] + ' (고치기)');
+    if (withDate) {
+      var d = document.createElement('span');
+      d.className = 'cal-date';
+      d.textContent = shortDate(k);
+      row.appendChild(d);
+    }
+    var name = document.createElement('span');
+    name.className = 'cal-name';
+    var line = document.createElement('span');
+    line.className = 'cal-title';
+    line.textContent = calMemos[k];
+    name.appendChild(line);
+    row.appendChild(name);
+    var tag = document.createElement('span');
+    tag.className = 'cal-tag memo-tag';
+    tag.textContent = '메모';
+    row.appendChild(tag);
+    row.addEventListener('click', function () {
+      selected = k;
+      renderCal();
+      if (memoInput) memoInput.focus();
+    });
+    return row;
+  }
+
   function renderCalList() {
     if (!calList) return;
     calList.textContent = '';
@@ -1707,13 +1865,18 @@
     calHead.textContent = (viewM + 1) + '월 일정';
     calClear.hidden = true;
     items = eventsInMonth(viewY, viewM);
-    /* 공휴일을 날짜 순서에 맞춰 일정 사이에 끼워 넣는다 */
+    /* 공휴일·메모를 날짜 순서에 맞춰 일정 사이에 끼워 넣는다 */
     var merged = [];
     for (var j = 0; j < items.length; j++) merged.push({ date: items[j].date, ev: items[j] });
     holidaysInMonth(viewY, viewM).forEach(function (o) { merged.push({ date: o.date, hol: o.date }); });
+    var monthPrefix = keyOf(viewY, viewM + 1, 1).slice(0, 7);
+    Object.keys(calMemos).forEach(function (k) {
+      if (k.slice(0, 7) === monthPrefix) merged.push({ date: k, memo: k });
+    });
+    function rank(o) { return o.hol ? 0 : (o.ev ? 1 : 2); }
     merged.sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-      return a.hol ? -1 : 1;
+      return rank(a) - rank(b);
     });
     if (!merged.length) {
       var pm = document.createElement('p');
@@ -1724,6 +1887,7 @@
     }
     for (var q = 0; q < merged.length; q++) {
       if (merged[q].hol) calList.appendChild(holRow(merged[q].hol, true));
+      else if (merged[q].memo) calList.appendChild(memoRow(merged[q].memo, true));
       else calList.appendChild(rowFor(merged[q].ev, true));
     }
   }
@@ -1760,7 +1924,8 @@
         el.setAttribute('data-date', k);
         el.setAttribute('aria-label', (viewM + 1) + '월 ' + offset + '일' +
           (hol ? ', ' + hol.name : '') +
-          (evs.length ? ', 일정 ' + evs.length + '개' : ''));
+          (evs.length ? ', 일정 ' + evs.length + '개' : '') +
+          (calMemos[k] ? ', 메모 있음' : ''));
         if (k === selected) el.classList.add('sel');
         if (k === todayKey) el.classList.add('today');
         if (evs.length) el.classList.add('ev');
@@ -1811,12 +1976,14 @@
 
       calGrid.appendChild(el);
     }
+    refreshMemoDots();
   }
 
   function renderCal() {
     if (!calGrid) return;
     renderCalGrid();
     renderCalList();
+    renderMemoBox();
   }
 
   /* 달을 넘기면 그 달의 할 일 페이지도 함께 바뀐다 (매달 새 페이지) */
@@ -1846,6 +2013,34 @@
     calPrev.addEventListener('click', function () { goMonth(-1); });
     calNext.addEventListener('click', function () { goMonth(1); });
     calClear.addEventListener('click', function () { selected = null; renderCal(); });
+
+    /* 날짜 메모: 칠 때마다 저장하고 그 칸의 점을 바로 맞춘다 (외부 일정·할 일과는 무관) */
+    if (memoInput) {
+      memoInput.addEventListener('input', function () {
+        if (!selected) return;
+        var v = memoInput.value.slice(0, 200);
+        if (!v.trim()) delete calMemos[selected];
+        else calMemos[selected] = v.replace(/^\s+|\s+$/g, '');
+        set(STORE_MEMOS, calMemos);
+        fitMemoInput();
+        memoClear.hidden = !v.trim();
+        refreshMemoDots();
+      });
+      memoInput.addEventListener('blur', function () { memoInput.value = calMemos[selected] || ''; });
+    }
+    if (memoClear) {
+      memoClear.addEventListener('click', function () {
+        if (!selected) return;
+        delete calMemos[selected];
+        set(STORE_MEMOS, calMemos);
+        memoInput.value = '';
+        fitMemoInput();
+        memoClear.hidden = true;
+        refreshMemoDots();
+        renderCalList();
+        memoInput.focus();
+      });
+    }
 
     renderCal();
   }
@@ -1879,6 +2074,7 @@
   };
   var KEYMAP = {
     'chopidash.v6.weeks': 'weeks',
+    'chopidash.v6.calMemos': 'calMemos',
     'chopidash.v6.dismissed': 'dismissedEvents',
     'chopidash.v6.rollover': 'rolloverHandled',
     'chopidash.v5.comment': 'comment',
@@ -1948,7 +2144,7 @@
           var stamp = Date.now();
           lastPushAt = stamp;
           var p = root.set({
-            weeks: s.weeks, dismissedEvents: s.dismissedEvents,
+            weeks: s.weeks, calMemos: s.calMemos, dismissedEvents: s.dismissedEvents,
             rolloverHandled: s.rolloverHandled,
             comment: s.comment, postit: s.postit, updatedAt: stamp
           });
@@ -1961,7 +2157,7 @@
     /* 앱을 다시 열었을 때 밀린 변경을 올린다 */
     window.addEventListener('online', function () {
       if (!active) return;
-      dirtyKeys = { weeks: 1, dismissedEvents: 1, rolloverHandled: 1, comment: 1, postit: 1 };
+      dirtyKeys = { weeks: 1, calMemos: 1, dismissedEvents: 1, rolloverHandled: 1, comment: 1, postit: 1 };
       clearTimeout(timer);
       timer = setTimeout(flush, 300);
     });
