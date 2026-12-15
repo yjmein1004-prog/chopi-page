@@ -1348,6 +1348,10 @@
     Object.keys(calMemos).forEach(function (k) {
       if (calMemos[k]) out[k] = calMemos[k];
     });
+    /* 마지막 메모를 지운 것도 다른 기기에 전해져야 한다.
+       빈 객체를 쓰면 Firebase가 그 자리를 통째로 지워 버려 지운 사실이 사라지므로,
+       빈 상태는 자리표시 키 하나로 남긴다(날짜 키가 아니라 메모로 읽히지 않는다). */
+    if (!Object.keys(out).length) out.__none = 1;
     return out;
   }
   function plainDismissed() {
@@ -1789,6 +1793,10 @@
         dot.parentNode.removeChild(dot);
       }
       cells[i].classList.toggle('has-memo', on);
+      /* 화면 낭독기가 읽는 이름도 함께 맞춘다 */
+      var label = (cells[i].getAttribute('aria-label') || '').replace(/, 메모 있음$/, '');
+      if (on) label += ', 메모 있음';
+      cells[i].setAttribute('aria-label', label);
     }
   }
 
