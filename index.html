@@ -807,6 +807,29 @@
     .nn-body{min-height:340px}
     .nn-title{font-size:15px}
   }
+
+  /* ── 태블릿·PC: 초피노트 한 장이 화면 세로를 다 쓰게 (휴대폰 모양은 그대로) ──
+     · 패드·PC에서는 종이가 화면 높이만큼 길어지고, 그 안에서 목록과 본문이 스크롤된다.
+     · 플래너 쪽(.sheet) 높이는 건드리지 않는다. */
+  @media (min-width:700px){
+    .sheet-note{
+      display:flex;flex-direction:column;
+      height:clamp(600px, calc(100dvh - 104px), 1240px);
+    }
+    .sheet-note[hidden]{display:none}
+    /* 홈 화면 추가 안내 막대가 떠 있으면 그만큼은 덜 채운다 */
+    body.hint-on .sheet-note{height:clamp(600px, calc(100dvh - 200px), 1240px)}
+    .sheet-note>.nn{flex:1 1 auto;min-height:0}
+    .nn{align-items:stretch;grid-template-rows:minmax(0,1fr)}
+    .nn-side,.nn-main{min-height:0}
+    /* 목록은 내용만큼만 차지하고, 길어지면 칸 안에서 스크롤한다 (+ 새 노트는 목록 바로 아래) */
+    .nn-list{flex:0 1 auto;min-height:0;max-height:none}
+    .nn-body{flex:1 1 auto;min-height:0;overflow-y:auto}
+  }
+  @media (min-width:900px){
+    .sheet-note{height:clamp(620px, calc(100dvh - 120px), 1240px)}
+    body.hint-on .sheet-note{height:clamp(620px, calc(100dvh - 216px), 1240px)}
+  }
 </style>
 </head>
 <body class="locked">
