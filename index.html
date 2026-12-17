@@ -736,6 +736,22 @@
   .nn-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-bottom:7px;
     border-bottom:1px solid var(--hair);font-family:var(--font-ui);font-size:8.5px;color:#a3a29d}
   .nn-sub .nn-badge{background:#fdece8;color:#b8402f}
+  .nn-badge.nn-move{border:1px solid #f0d3cb;border-radius:3px;padding:2px 6px;cursor:pointer;
+    font-family:var(--font-ui);-webkit-appearance:none;appearance:none}
+  .nn-badge.nn-move:active{background:#fbdcd4}
+  .nn-badge.nn-move:focus-visible{outline:2px solid rgba(224,71,47,.4);outline-offset:1px}
+  .nn-caret{margin-left:3px;font-size:7px;color:#c98f82;vertical-align:1px}
+  .nn-folder-pick{
+    position:fixed;z-index:140;display:none;min-width:118px;max-height:240px;overflow-y:auto;
+    padding:4px;background:#fff;border:1px solid var(--hair);border-radius:4px;
+    box-shadow:0 10px 20px -12px rgba(40,36,30,.55),0 2px 6px rgba(40,36,30,.08);
+  }
+  .nn-folder-pick.show{display:block}
+  .nn-folder-pick button{display:block;width:100%;padding:7px 9px;border:0;border-radius:3px;
+    background:transparent;text-align:left;font-family:var(--font-ui);font-size:11px;
+    color:#4a4a47;cursor:pointer;-webkit-appearance:none;appearance:none}
+  .nn-folder-pick button.on{background:#fffbe4;color:var(--coral);font-weight:700}
+  .nn-folder-pick button:active{background:#fffbe4}
   .nn-copy{margin-left:auto;flex:0 0 auto;padding:3px 9px;border:1px solid var(--hair);border-radius:11px;
     background:#fffdf7;font-family:var(--font-ui);font-size:9px;font-weight:700;color:#6b6a66;cursor:pointer}
   .nn-copy:active{background:#fdf0e8;border-color:#e9c6ba;color:var(--coral)}
@@ -984,7 +1000,7 @@
       <input id="noteTitle" class="nn-ttl" type="text" maxlength="120" placeholder="제목"
              aria-label="노트 제목" autocomplete="off" autocapitalize="off" spellcheck="false">
       <div class="nn-sub">
-        <span class="nn-badge" id="noteFolderBadge">일상</span>
+        <button type="button" class="nn-badge nn-move" id="noteFolderBadge" title="폴더 바꾸기" aria-label="노트 폴더 바꾸기">일상</button>
         <span id="noteDate"></span>
         <span id="noteChar">0자</span>
         <button type="button" class="nn-copy" id="noteCopy">한 번에 복사</button>
@@ -2589,7 +2605,7 @@
     }
     closeFolderEdit();
     renderFolders(); renderList();
-    if (editingId && notes[editingId]) badgeEl.textContent = notes[editingId].folder;
+    if (editingId && notes[editingId]) setBadge(notes[editingId].folder);
     toast('폴더를 ' + (fedMode === 'add' ? '만들었어' : '바꿨어'));
   }
   function deleteFolder() {
@@ -2604,7 +2620,7 @@
     saveFolders(); saveNotes();
     curFolder = BASE_FOLDERS[0];
     renderFolders(); renderList();
-    if (editingId && notes[editingId]) badgeEl.textContent = notes[editingId].folder;
+    if (editingId && notes[editingId]) setBadge(notes[editingId].folder);
     toast('폴더를 지웠어');
   }
 
@@ -2675,11 +2691,14 @@
     try { t = bodyEl.innerText || bodyEl.textContent || ''; } catch (e) { t = ''; }
     if (charEl) charEl.textContent = trim(t).length + '자';
   }
+  function setBadge(name) {
+    badgeEl.innerHTML = esc(name) + '<span class="nn-caret" aria-hidden="true">▾</span>';
+  }
   function loadEditor(n) {
     titleEl.value = n.title;
     var html = n.html || textToHtml(n.body);
     if (bodyEl.innerHTML !== html) bodyEl.innerHTML = html;
-    badgeEl.textContent = n.folder;
+    setBadge(n.folder);
     dateEl.textContent = dayLabel(n.updatedAt);
     pinBtn.classList.toggle('on', !!n.pinned);
     pinBtn.setAttribute('aria-pressed', n.pinned ? 'true' : 'false');
@@ -2693,6 +2712,7 @@
   }
   function openNote(id) {
     if (editingId && editingId !== id) saveCurrent();
+    closePicker();
     var n = notes[id];
     if (!n) return;
     editingId = id;
@@ -2723,7 +2743,7 @@
     n.body = body;
     n.updatedAt = Date.now();
     saveNotes();
-    badgeEl.textContent = n.folder;
+    setBadge(n.folder);
     dateEl.textContent = dayLabel(n.updatedAt);
     updateCount();
     renderList();
@@ -2913,6 +2933,48 @@
     } catch (e) {}
     updateCount();
     scheduleSave();
+  }
+
+  /* ── 노트를 다른 폴더로 옮기기 ────────────────── */
+  var picker = null;
+  function closePicker() {
+    if (picker) picker.classList.remove('show');
+  }
+  function moveNoteTo(f) {
+    closePicker();
+    if (!editingId || !notes[editingId]) return;
+    var n = notes[editingId];
+    if (!f || n.folder === f) return;
+    n.folder = f;
+    n.updatedAt = Date.now();
+    saveNotes();
+    setBadge(f);
+    renderFolders();
+    renderList();
+    toast('「' + f + '」 폴더로 옮겼어');
+  }
+  function openPicker() {
+    if (!editingId || !notes[editingId]) return;
+    if (!picker) {
+      picker = document.createElement('div');
+      picker.className = 'nn-folder-pick';
+      picker.setAttribute('role', 'menu');
+      picker.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (b) moveNoteTo(b.getAttribute('data-folder'));
+      });
+      document.body.appendChild(picker);
+    }
+    var html = '';
+    folderNames().forEach(function (f) {
+      html += '<button type="button" role="menuitem" data-folder="' + esc(f) + '"' +
+        (notes[editingId].folder === f ? ' class="on"' : '') + '>' + esc(f) + '</button>';
+    });
+    picker.innerHTML = html;
+    var r = badgeEl.getBoundingClientRect();
+    picker.style.left = Math.max(8, Math.round(r.left)) + 'px';
+    picker.style.top = Math.round(r.bottom + 4) + 'px';
+    picker.classList.add('show');
   }
 
   /* ── 다른 기기 값 반영 ────────────────────────── */
@@ -3124,6 +3186,21 @@
   });
 
   if (copyBtn) copyBtn.addEventListener('click', copyCurrent);
+
+  badgeEl.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (picker && picker.classList.contains('show')) closePicker();
+    else openPicker();
+  });
+  document.addEventListener('click', function (e) {
+    if (!picker || !picker.classList.contains('show')) return;
+    if (picker.contains(e.target)) return;
+    closePicker();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closePicker();
+  });
+  window.addEventListener('scroll', closePicker, true);
 
   if ($('noteLockBtn')) $('noteLockBtn').addEventListener('click', function () {
     saveCurrent();
