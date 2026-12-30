@@ -664,6 +664,29 @@
   .f-chip.on .n{color:rgba(255,255,255,.78)}
   .f-chip.add{border-style:dashed;color:#a9a8a3;background:transparent}
   .f-chip:focus-visible{outline:2px solid rgba(224,71,47,.4);outline-offset:1px}
+  /* 폴더 칩: 이름 버튼(.f-pick) + 순서 변경 손잡이(.f-drag) 두 칸으로 나눈다(v43) */
+  .f-chip.f-folder{padding:0;cursor:default}
+  .f-chip.f-folder .f-pick{display:inline-flex;align-items:center;gap:3px;align-self:stretch;
+    padding:4px 6px 4px 8px;border:0;border-radius:11px 0 0 11px;background:transparent;
+    color:inherit;font:inherit;letter-spacing:inherit;line-height:1.1;cursor:pointer;
+    -webkit-appearance:none;appearance:none}
+  .f-chip.f-folder .f-pick:focus-visible{outline:2px solid rgba(224,71,47,.4);outline-offset:1px}
+  .f-chip .f-drag{display:inline-flex;align-items:center;justify-content:center;align-self:stretch;
+    width:18px;padding:0;border:0;border-left:1px solid rgba(60,50,40,.08);
+    border-radius:0 11px 11px 0;background:transparent;color:#c6bfb4;
+    line-height:1;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+    -webkit-appearance:none;appearance:none}
+  .f-chip .f-drag svg{display:block;width:11px;height:11px;fill:currentColor;pointer-events:none}
+  .f-chip .f-drag:active,.f-chip .f-drag.active{cursor:grabbing;background:rgba(224,71,47,.1);color:var(--coral)}
+  .f-chip.on .f-drag{color:rgba(255,255,255,.72);border-left-color:rgba(255,255,255,.28)}
+  .f-chip.on .f-drag:active,.f-chip.on .f-drag.active{background:rgba(255,255,255,.18);color:#fff}
+  .f-chip .f-drag:focus-visible{outline:2px solid rgba(224,71,47,.4);outline-offset:1px}
+  .f-chip.f-drag-src{opacity:.38;border-style:dashed;outline:1.5px dashed #e0a090;outline-offset:1px}
+  .f-drag-ghost{position:fixed;z-index:150;margin:0;pointer-events:none;opacity:.94;
+    border-color:var(--coral);
+    box-shadow:0 10px 22px -10px rgba(40,36,30,.55),0 2px 6px rgba(40,36,30,.12);
+    will-change:transform}
+  body.dragging-active{-webkit-user-select:none;user-select:none;cursor:grabbing}
   .nn-fed{display:flex;align-items:center;gap:4px;margin-top:6px}
   .nn-fed[hidden]{display:none}
   .nn-fed input{flex:1;min-width:0;padding:5px 6px;border:1px solid #e3b3a7;border-radius:3px;
@@ -1730,7 +1753,8 @@
         postit: '',  /* 포스트잇은 comment로 합쳤다 (DB 필드는 빈 값으로 둔다) */
         /* 초피노트 — 빈 상태는 __none 자리표시 키로 남긴다 */
         notes: window.chopiNoteSync ? window.chopiNoteSync.plain() : {},
-        noteFolders: window.chopiNoteSync ? window.chopiNoteSync.plainFolders() : {}
+        noteFolders: window.chopiNoteSync ? window.chopiNoteSync.plainFolders() : {},
+        noteFolderOrder: window.chopiNoteSync ? window.chopiNoteSync.plainFolderOrder() : []
       };
     },
     /* 동기화 전송 함수 등록 */
@@ -1760,9 +1784,9 @@
       try {
         var redraw = false;
         /* 초피노트도 같은 방에서 함께 맞춘다 */
-        if (window.chopiNoteSync && d.notes && typeof d.notes === 'object' &&
-            !Array.isArray(d.notes)) {
-          window.chopiNoteSync.applyRemote(d.notes, d.noteFolders);
+        if (window.chopiNoteSync && ((d.notes && typeof d.notes === 'object' &&
+            !Array.isArray(d.notes)) || d.noteFolderOrder)) {
+          window.chopiNoteSync.applyRemote(d.notes, d.noteFolders, d.noteFolderOrder);
         }
         var fullPayload = !!(d.weeks && typeof d.weeks === 'object' && !Array.isArray(d.weeks));
         if (fullPayload) {
@@ -2424,7 +2448,7 @@
 <script>
 /* ── 초피노트: 업노트처럼 쓰는 노트장 ─────────────────────────
    · 저장은 늘 localStorage 먼저, 클라우드는 다이어리와 같은 길(chopiStore.set)로 보낸다.
-   · RTDB에는 notes · noteFolders 두 칸만 더 쓴다(주간 할 일·달력 메모는 건드리지 않는다). */
+   · RTDB에는 notes · noteFolders · noteFolderOrder 세 칸만 더 쓴다(주간 할 일·달력 메모는 건드리지 않는다). */
 (function () {
   'use strict';
   var store = window.chopiStore;
@@ -2432,6 +2456,7 @@
 
   var K_NOTES = 'chopidash.v6.notes';
   var K_FOLDERS = 'chopidash.v6.noteFolders';
+  var K_ORDER = 'chopidash.v6.noteFolderOrder';
   var ALL = '전체';
   var BASE_FOLDERS = ['일상', '글감', '생활메모'];
   var BODY_MAX = 20000;
@@ -2491,8 +2516,32 @@
     return out;
   }
 
+  /* 폴더 순서: 배열 또는 {order:[...]}(다른 기기·예전 모양) 둘 다 받아 이름 목록으로 만든다 */
+  function cleanFolderOrder(raw) {
+    var out = [];
+    if (!raw || typeof raw !== 'object') return out;
+    var list = null;
+    if (isArr(raw)) list = raw;
+    else if (isArr(raw.order)) list = raw.order;
+    else {
+      list = [];
+      Object.keys(raw).sort(function (a, b) {
+        var na = parseInt(a, 10), nb = parseInt(b, 10);
+        if (isNaN(na) || isNaN(nb)) return 0;
+        return na - nb;
+      }).forEach(function (k) { list.push(raw[k]); });
+    }
+    list.forEach(function (v) {
+      var name = trim(str(v)).slice(0, 12);
+      if (!name || name === ALL || name === '__none') return;
+      if (out.indexOf(name) < 0) out.push(name);
+    });
+    return out;
+  }
+
   var notes = cleanNotes(store.get(K_NOTES, {}));
   var folders = cleanFolders(store.get(K_FOLDERS, {}));
+  var folderOrder = cleanFolderOrder(store.get(K_ORDER, []));
   var editingId = null;
   var query = '';
   var curFolder = ALL;
@@ -2513,6 +2562,25 @@
   }
   function saveNotes() { store.set(K_NOTES, plainNotes()); }
   function saveFolders() { store.set(K_FOLDERS, plainFolders()); }
+
+  /* 지금 있는 폴더를 저장된 순서대로 늘어놓는다. 없는 이름은 버리고, 새 폴더는 뒤에 붙인다 */
+  function orderedFolders() {
+    var all = BASE_FOLDERS.concat(folders);
+    var out = [];
+    folderOrder.forEach(function (name) {
+      if (all.indexOf(name) >= 0 && out.indexOf(name) < 0) out.push(name);
+    });
+    all.forEach(function (name) {
+      if (out.indexOf(name) < 0) out.push(name);
+    });
+    return out;
+  }
+  /* 폴더가 늘거나 줄거나 이름이 바뀌면 순서도 지금 있는 폴더 전체로 맞춰 저장·동기화한다 */
+  function plainFolderOrder() { return orderedFolders(); }
+  function saveFolderOrder() {
+    folderOrder = orderedFolders();
+    store.set(K_ORDER, folderOrder.slice());
+  }
 
   /* ── 화면 요소 ─────────────────────────────────── */
   var planner = $('sheet');
@@ -2575,7 +2643,7 @@
   }
 
   /* ── 폴더 ─────────────────────────────────────── */
-  function folderNames() { return BASE_FOLDERS.concat(folders); }
+  function folderNames() { return orderedFolders(); }
   function countIn(f) {
     var n = 0;
     Object.keys(notes).forEach(function (k) {
@@ -2587,9 +2655,21 @@
     var html = '';
     [ALL].concat(folderNames()).forEach(function (f) {
       var on = curFolder === f;
-      html += '<button type="button" class="f-chip' + (on ? ' on' : '') + '"' +
-        ' data-folder="' + esc(f) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        esc(f) + '<span class="n">' + countIn(f) + '</span></button>';
+      if (f === ALL) {
+        html += '<button type="button" class="f-chip' + (on ? ' on' : '') + '"' +
+          ' data-folder="' + esc(f) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          esc(f) + '<span class="n">' + countIn(f) + '</span></button>';
+      } else {
+        html += '<div class="f-chip f-folder' + (on ? ' on' : '') + '" data-folder="' + esc(f) + '">' +
+          '<button type="button" class="f-pick" data-folder="' + esc(f) + '" aria-pressed="' +
+          (on ? 'true' : 'false') + '">' + esc(f) + '<span class="n">' + countIn(f) + '</span></button>' +
+          '<button type="button" class="f-drag" aria-label="순서 변경" title="드래그해서 순서 변경">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="5.5" r="1.9"/>' +
+          '<circle cx="15.5" cy="5.5" r="1.9"/><circle cx="8.5" cy="12" r="1.9"/>' +
+          '<circle cx="15.5" cy="12" r="1.9"/><circle cx="8.5" cy="18.5" r="1.9"/>' +
+          '<circle cx="15.5" cy="18.5" r="1.9"/></svg></button>' +
+          '</div>';
+      }
     });
     html += '<button type="button" class="f-chip add" id="folderAdd">＋ 폴더</button>';
     folderListEl.innerHTML = html;
@@ -2618,15 +2698,17 @@
     if (fedMode === 'add') {
       folders.push(name);
       saveFolders();
+      saveFolderOrder();
       curFolder = name;
     } else {
       var old = curFolder;
       if (folders.indexOf(old) < 0) { closeFolderEdit(); return; }
+      folderOrder = orderedFolders().map(function (x) { return x === old ? name : x; });
       folders[folders.indexOf(old)] = name;
       Object.keys(notes).forEach(function (k) {
         if (notes[k].folder === old) { notes[k].folder = name; notes[k].updatedAt = Date.now(); }
       });
-      saveFolders(); saveNotes();
+      saveFolders(); saveNotes(); saveFolderOrder();
       curFolder = name;
     }
     closeFolderEdit();
@@ -2643,7 +2725,7 @@
     Object.keys(notes).forEach(function (k) {
       if (notes[k].folder === f) { notes[k].folder = BASE_FOLDERS[0]; notes[k].updatedAt = Date.now(); }
     });
-    saveFolders(); saveNotes();
+    saveFolders(); saveNotes(); saveFolderOrder();
     curFolder = BASE_FOLDERS[0];
     renderFolders(); renderList();
     if (editingId && notes[editingId]) setBadge(notes[editingId].folder);
@@ -3014,11 +3096,14 @@
     Object.keys(map).sort().forEach(function (k) { out[k] = map[k]; });
     return JSON.stringify(out);
   }
-  function applyNow(nextNotes, nextFolders) {
+  function applyNow(nextNotes, nextFolders, nextOrder) {
     notes = nextNotes;
     folders = nextFolders;
+    if (nextOrder) folderOrder = nextOrder;
+    folderOrder = orderedFolders();
     store.local(K_NOTES, plainNotes());
     store.local(K_FOLDERS, plainFolders());
+    store.local(K_ORDER, folderOrder.slice());
     if (editingId && !notes[editingId]) {
       editingId = null;
       clearEditor();
@@ -3033,14 +3118,17 @@
   window.chopiNoteSync = {
     plain: plainNotes,
     plainFolders: plainFolders,
-    applyRemote: function (nObj, fObj) {
-      if (!nObj || typeof nObj !== 'object' || isArr(nObj)) return;
-      var nextNotes = cleanNotes(nObj);
+    plainFolderOrder: plainFolderOrder,
+    applyRemote: function (nObj, fObj, rOrder) {
+      var nextNotes = (nObj && typeof nObj === 'object' && !isArr(nObj)) ? cleanNotes(nObj) : notes;
       var nextFolders = (fObj && typeof fObj === 'object' && !isArr(fObj))
         ? cleanFolders(fObj) : folders;
-      if (canon(nextNotes) === canon(notes) && nextFolders.join('|') === folders.join('|')) return;
-      if (typingNow()) return;  /* 쓰는 중엔 건드리지 않는다 (손을 뗜 뒤 바깥 장치가 다시 준다) */
-      applyNow(nextNotes, nextFolders);
+      var nextOrder = (rOrder !== undefined && rOrder !== null)
+        ? cleanFolderOrder(rOrder) : folderOrder;
+      if (canon(nextNotes) === canon(notes) && nextFolders.join('|') === folders.join('|') &&
+          nextOrder.join('|') === folderOrder.join('|')) return;
+      if (typingNow()) return;  /* 쓰는 중엔 건드리지 않는다 (손을 뗀 뒤 바깥 장치가 다시 준다) */
+      applyNow(nextNotes, nextFolders, nextOrder);
     }
   };
 
@@ -3085,7 +3173,125 @@
   if (tabP) tabP.addEventListener('click', function () { flipTo('planner'); });
   if (tabN) tabN.addEventListener('click', function () { flipTo('note'); });
 
+  /* ── 폴더 순서 드래그(v43) ─────────────────────────
+     · 손잡이(.f-drag: ⋮⋮)를 잡고 끌면 칩이 바로 자리를 바꾼다.
+     · ‘전체’는 맨 앞, ‘＋ 폴더’는 맨 뒤 고정 — 실제 폴더 칩만 옮긴다.
+     · 일반 칩 영역(.f-pick) 탭은 기존처럼 폴더 고르기로 남는다. */
+  var fDrag = null;
+  var fDragEndedAt = 0;
+  function folderChips() {
+    return Array.prototype.slice.call(folderListEl.querySelectorAll('.f-chip.f-folder'));
+  }
+  function onFolderDragDown(e) {
+    if (fDrag) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var handle = e.target && e.target.closest ? e.target.closest('.f-drag') : null;
+    if (!handle || !folderListEl.contains(handle)) return;
+    var item = handle.closest ? handle.closest('.f-chip.f-folder') : null;
+    if (!item) return;
+    if (e.preventDefault) e.preventDefault();
+    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+    fDrag = { item: item, handle: handle, pointerId: e.pointerId,
+              startX: e.clientX, startY: e.clientY, moved: false, ghost: null };
+  }
+  function beginFolderGhost() {
+    var d = fDrag;
+    var r = d.item.getBoundingClientRect();
+    var ghost = d.item.cloneNode(true);
+    ghost.classList.add('f-drag-ghost');
+    ghost.removeAttribute('data-folder');
+    ghost.setAttribute('aria-hidden', 'true');
+    Array.prototype.slice.call(ghost.querySelectorAll('[data-folder],[id]')).forEach(function (el) {
+      el.removeAttribute('data-folder');
+      el.removeAttribute('id');
+    });
+    Array.prototype.slice.call(ghost.querySelectorAll('button')).forEach(function (el) {
+      el.setAttribute('tabindex', '-1');
+    });
+    ghost.style.width = r.width + 'px';
+    ghost.style.height = r.height + 'px';
+    ghost.style.left = r.left + 'px';
+    ghost.style.top = r.top + 'px';
+    document.body.appendChild(ghost);
+    d.ghost = ghost;
+    d.item.classList.add('f-drag-src');
+    d.handle.classList.add('active');
+    document.body.classList.add('dragging-active');
+  }
+  /* 여러 줄(flex-wrap)에서도 정확하게 끼워 넣을 자리를 찾는다.
+     같은 줄이면 가로 위치를 보고, 다른 줄이면 세로 거리에 무게를 준 2D 거리로 가장 가까운 칩을 고른다. */
+  function folderDragMove(d, x, y) {
+    var chips = folderChips().filter(function (el) { return el !== d.item; });
+    if (!chips.length) return;
+    var target = null, before = true, best = Infinity;
+    chips.forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      var cx = r.left + r.width / 2;
+      var dy = y - (r.top + r.height / 2);
+      var sameRow = (y >= r.top && y <= r.bottom);
+      var dist = sameRow ? Math.abs(x - cx) * 0.6 : Math.abs(dy) * 3 + Math.abs(x - cx) * 0.3;
+      if (dist < best) {
+        best = dist; target = el;
+        if (sameRow) before = x < cx;
+        else before = y < r.top;
+      }
+    });
+    if (!target) return;
+    if (before) {
+      if (d.item.nextElementSibling !== target) folderListEl.insertBefore(d.item, target);
+    } else {
+      if (target.nextElementSibling !== d.item) folderListEl.insertBefore(d.item, target.nextElementSibling);
+    }
+  }
+  function onFolderDragMove(e) {
+    var d = fDrag;
+    if (!d || e.pointerId !== d.pointerId) return;
+    if (!document.body.contains(d.item)) { finishFolderDrag(true); return; }
+    var dx = e.clientX - d.startX, dy = e.clientY - d.startY;
+    if (!d.moved) {
+      if (Math.abs(dx) + Math.abs(dy) < 5) return;
+      d.moved = true;
+      beginFolderGhost();
+    }
+    if (e.cancelable) e.preventDefault();
+    if (d.ghost) d.ghost.style.transform = 'translate(' + dx + 'px,' + dy + 'px) rotate(1.5deg) scale(1.03)';
+    folderDragMove(d, e.clientX, e.clientY);
+  }
+  function finishFolderDrag(cancel) {
+    var d = fDrag;
+    if (!d) return;
+    fDrag = null;
+    if (d.ghost && d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
+    d.item.classList.remove('f-drag-src');
+    if (d.handle) d.handle.classList.remove('active');
+    document.body.classList.remove('dragging-active');
+    if (!d.moved) return;
+    fDragEndedAt = Date.now();
+    if (cancel) { renderFolders(); return; }  /* pointercancel → 원래 순서로 되돌린다 */
+    var nextOrder = folderChips().map(function (el) { return el.getAttribute('data-folder'); })
+      .filter(function (n) { return n && n !== ALL; });
+    var prevOrder = folderNames();
+    if (nextOrder.join('|') !== prevOrder.join('|')) {
+      folderOrder = nextOrder.slice();
+      store.set(K_ORDER, folderOrder.slice());
+      renderFolders();
+      renderList();
+      toast('폴더 순서를 바꿨어요');
+    } else {
+      renderFolders();
+    }
+  }
+  document.addEventListener('pointerdown', onFolderDragDown);
+  document.addEventListener('pointermove', onFolderDragMove, { passive: false });
+  document.addEventListener('pointerup', function (e) {
+    if (fDrag && e.pointerId === fDrag.pointerId) finishFolderDrag(false);
+  });
+  document.addEventListener('pointercancel', function (e) {
+    if (fDrag && e.pointerId === fDrag.pointerId) finishFolderDrag(true);
+  });
+
   folderListEl.addEventListener('click', function (e) {
+    if (fDragEndedAt && Date.now() - fDragEndedAt < 300) { fDragEndedAt = 0; return; }
     var b = e.target && e.target.closest ? e.target.closest('button') : null;
     if (!b) return;
     if (b.id === 'folderAdd') { openFolderEdit('add', ''); return; }
@@ -3273,9 +3479,10 @@
     'chopidash.v6.rollover': 'rolloverHandled',
     'chopidash.v5.comment': 'comment',
     'chopidash.v5.postit': 'postit',
-    /* 초피노트 — notes/noteFolders 두 칸만 더 쓴다 */
+    /* 초피노트 — notes/noteFolders/noteFolderOrder 세 칸만 더 쓴다 */
     'chopidash.v6.notes': 'notes',
-    'chopidash.v6.noteFolders': 'noteFolders'
+    'chopidash.v6.noteFolders': 'noteFolders',
+    'chopidash.v6.noteFolderOrder': 'noteFolderOrder'
   };
 
   var sync = window.chopiSync;
@@ -3295,9 +3502,9 @@
     keys.forEach(function (k) {
       /* k는 이미 DB 필드 이름(weeks·rolloverHandled·comment·postit·notes…) */
       if (!Object.prototype.hasOwnProperty.call(s, k)) return;
-      /* 노트는 한 칸을 통째로 바꿔야 지운 노트가 다른 기기에서도 사라진다.
+      /* 노트·폴더·폴더 순서는 한 칸을 통째로 바꿔야 지운 것이 다른 기기에서도 사라진다.
          update()는 안쪽 키를 합치기만 해서 지운 것을 알리지 못한다. */
-      if (k === 'notes' || k === 'noteFolders') { childKeys.push(k); return; }
+      if (k === 'notes' || k === 'noteFolders' || k === 'noteFolderOrder') { childKeys.push(k); return; }
       patch[k] = s[k];
     });
     try {
@@ -3353,7 +3560,7 @@
             weeks: s.weeks, calMemos: s.calMemos, dismissedEvents: s.dismissedEvents,
             rolloverHandled: s.rolloverHandled,
             comment: s.comment, postit: s.postit,
-            notes: s.notes, noteFolders: s.noteFolders, updatedAt: stamp
+            notes: s.notes, noteFolders: s.noteFolders, noteFolderOrder: s.noteFolderOrder, updatedAt: stamp
           });
           if (p && p.catch) p.catch(function () {});
         } catch (e) {}
@@ -3364,7 +3571,7 @@
     /* 앱을 다시 열었을 때 밀린 변경을 올린다 */
     window.addEventListener('online', function () {
       if (!active) return;
-      dirtyKeys = { weeks: 1, calMemos: 1, dismissedEvents: 1, rolloverHandled: 1, comment: 1, postit: 1, notes: 1, noteFolders: 1 };
+      dirtyKeys = { weeks: 1, calMemos: 1, dismissedEvents: 1, rolloverHandled: 1, comment: 1, postit: 1, notes: 1, noteFolders: 1, noteFolderOrder: 1 };
       clearTimeout(timer);
       timer = setTimeout(flush, 300);
     });
