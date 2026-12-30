@@ -1754,7 +1754,8 @@
         /* 초피노트 — 빈 상태는 __none 자리표시 키로 남긴다 */
         notes: window.chopiNoteSync ? window.chopiNoteSync.plain() : {},
         noteFolders: window.chopiNoteSync ? window.chopiNoteSync.plainFolders() : {},
-        noteFolderOrder: window.chopiNoteSync ? window.chopiNoteSync.plainFolderOrder() : []
+        noteFolderOrder: window.chopiNoteSync ? window.chopiNoteSync.plainFolderOrder() : [],
+        noteFoldersCustomOnly: window.chopiNoteSync ? window.chopiNoteSync.plainManaged() : false
       };
     },
     /* 동기화 전송 함수 등록 */
@@ -1785,8 +1786,9 @@
         var redraw = false;
         /* 초피노트도 같은 방에서 함께 맞춘다 */
         if (window.chopiNoteSync && ((d.notes && typeof d.notes === 'object' &&
-            !Array.isArray(d.notes)) || d.noteFolderOrder)) {
-          window.chopiNoteSync.applyRemote(d.notes, d.noteFolders, d.noteFolderOrder);
+            !Array.isArray(d.notes)) || d.noteFolderOrder ||
+            typeof d.noteFoldersCustomOnly === 'boolean')) {
+          window.chopiNoteSync.applyRemote(d.notes, d.noteFolders, d.noteFolderOrder, d.noteFoldersCustomOnly);
         }
         var fullPayload = !!(d.weeks && typeof d.weeks === 'object' && !Array.isArray(d.weeks));
         if (fullPayload) {
@@ -2448,7 +2450,10 @@
 <script>
 /* ── 초피노트: 업노트처럼 쓰는 노트장 ─────────────────────────
    · 저장은 늘 localStorage 먼저, 클라우드는 다이어리와 같은 길(chopiStore.set)로 보낸다.
-   · RTDB에는 notes · noteFolders · noteFolderOrder 세 칸만 더 쓴다(주간 할 일·달력 메모는 건드리지 않는다). */
+   · RTDB에는 notes · noteFolders · noteFolderOrder · noteFoldersCustomOnly 네 칸만 더 쓴다(주간 할 일·달력 메모는 건드리지 않는다).
+   · v44: ‘전체’만 고정 탭이고 모든 실제 폴더(일상·글감·생활메모 포함)는 이름 바꾸기·삭제할 수 있다.
+     예전 데이터(noteFolders에 사용자 폴더만 있고 기본 폴더 3개가 없음)는 그대로 기본 폴더를 합쳐 보여 주다가,
+     기본 폴더를 손대는 순간 noteFoldersCustomOnly=true와 함께 전체 폴더 목록을 noteFolders에 저장한다. */
 (function () {
   'use strict';
   var store = window.chopiStore;
@@ -2457,8 +2462,9 @@
   var K_NOTES = 'chopidash.v6.notes';
   var K_FOLDERS = 'chopidash.v6.noteFolders';
   var K_ORDER = 'chopidash.v6.noteFolderOrder';
+  var K_MANAGED = 'chopidash.v6.noteFoldersCustomOnly';
   var ALL = '전체';
-  var BASE_FOLDERS = ['일상', '글감', '생활메모'];
+  var BASE_FOLDERS = ['일상', '글감', '생활메모'];  /* 예전 데이터의 기본 폴더 — 손대기 전까지는 늘 합쳐서 보여 준다 */
   var BODY_MAX = 20000;
 
   /* ── 작은 도구 ─────────────────────────────────── */
@@ -2474,7 +2480,7 @@
   function uid() { return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   /* ── 저장 모양 ─────────────────────────────────── */
-  function cleanNote(raw, id) {
+  function cleanNote(raw, id, defFolder) {
     if (!raw || typeof raw !== 'object' || isArr(raw)) return null;
     var nid = str(raw.id) || id || '';
     if (!nid) return null;
@@ -2487,30 +2493,38 @@
       title: str(raw.title).slice(0, 120),
       body: body,
       html: html,
-      folder: trim(str(raw.folder)).slice(0, 12) || BASE_FOLDERS[0],
+      folder: trim(str(raw.folder)).slice(0, 12) || (defFolder || ''),
       pinned: raw.pinned === true || raw.pinned === 1,
       createdAt: num(raw.createdAt) || updated,
       updatedAt: updated
     };
   }
-  function cleanNotes(obj) {
+  function cleanNotes(obj, defFolder) {
     var out = {};
     if (!obj || typeof obj !== 'object') return out;
     Object.keys(obj).forEach(function (k) {
       if (k === '__none') return;
-      var n = cleanNote(obj[k], k);
+      var n = cleanNote(obj[k], k, defFolder);
       if (n) out[n.id] = n;
     });
     return out;
   }
-  function cleanFolders(obj) {
+  /* 폴더 이름 목록으로 정리한다.
+     · managed=false(예전 데이터): noteFolders에는 사용자 폴더만 있고 기본 폴더 3개는 늘 따로 합쳐 보여 준다.
+     · managed=true(v44): noteFolders가 전체 폴더 목록이다 — 기본 폴더도 이름 바꾸기·삭제한 결과를 그대로 따른다.
+     · __none:1 자리표시 키와 문자열이 아닌 값은 폴더가 아니므로 건너뛴다. */
+  function cleanFolders(obj, managed) {
     var out = [];
     if (!obj || typeof obj !== 'object') return out;
     var arr = isArr(obj);
     var keys = arr ? obj : Object.keys(obj);
     keys.forEach(function (k) {
-      var name = trim(arr ? k : obj[k]).slice(0, 12);
-      if (!name || name === ALL || BASE_FOLDERS.indexOf(name) >= 0) return;
+      if (!arr && k === '__none') return;
+      var val = arr ? k : obj[k];
+      if (typeof val !== 'string') return;
+      var name = trim(val).slice(0, 12);
+      if (!name || name === ALL) return;
+      if (!managed && BASE_FOLDERS.indexOf(name) >= 0) return;
       if (out.indexOf(name) < 0) out.push(name);
     });
     return out;
@@ -2539,9 +2553,10 @@
     return out;
   }
 
-  var notes = cleanNotes(store.get(K_NOTES, {}));
-  var folders = cleanFolders(store.get(K_FOLDERS, {}));
+  var foldersManaged = store.get(K_MANAGED, false) === true;
+  var folders = cleanFolders(store.get(K_FOLDERS, {}), foldersManaged);
   var folderOrder = cleanFolderOrder(store.get(K_ORDER, []));
+  var notes = cleanNotes(store.get(K_NOTES, {}), defaultFolder());
   var editingId = null;
   var query = '';
   var curFolder = ALL;
@@ -2560,12 +2575,14 @@
     if (!Object.keys(out).length) out.__none = 1;
     return out;
   }
+  function plainManaged() { return foldersManaged === true; }
   function saveNotes() { store.set(K_NOTES, plainNotes()); }
   function saveFolders() { store.set(K_FOLDERS, plainFolders()); }
+  function saveManaged() { store.set(K_MANAGED, plainManaged()); }
 
   /* 지금 있는 폴더를 저장된 순서대로 늘어놓는다. 없는 이름은 버리고, 새 폴더는 뒤에 붙인다 */
   function orderedFolders() {
-    var all = BASE_FOLDERS.concat(folders);
+    var all = foldersManaged ? folders.slice() : BASE_FOLDERS.concat(folders);
     var out = [];
     folderOrder.forEach(function (name) {
       if (all.indexOf(name) >= 0 && out.indexOf(name) < 0) out.push(name);
@@ -2574,6 +2591,11 @@
       if (out.indexOf(name) < 0) out.push(name);
     });
     return out;
+  }
+  /* 새 노트를 받을 기본 폴더 — 폴더가 하나도 없으면 빈 이름(폴더 없음)으로 둔다 */
+  function defaultFolder() {
+    var list = orderedFolders();
+    return list.indexOf(BASE_FOLDERS[0]) >= 0 ? BASE_FOLDERS[0] : (list[0] || '');
   }
   /* 폴더가 늘거나 줄거나 이름이 바뀌면 순서도 지금 있는 폴더 전체로 맞춰 저장·동기화한다 */
   function plainFolderOrder() { return orderedFolders(); }
@@ -2673,7 +2695,8 @@
     });
     html += '<button type="button" class="f-chip add" id="folderAdd">＋ 폴더</button>';
     folderListEl.innerHTML = html;
-    if (ftoolsEl) ftoolsEl.hidden = folders.indexOf(curFolder) < 0;
+    /* v44: ‘전체’만 빼고 모든 실제 폴더에서 이름 바꾸기·폴더 삭제를 보여 준다 */
+    if (ftoolsEl) ftoolsEl.hidden = (curFolder === ALL || folderNames().indexOf(curFolder) < 0);
     if (totalEl) totalEl.textContent = Object.keys(notes).length + '장';
   }
 
@@ -2702,13 +2725,16 @@
       curFolder = name;
     } else {
       var old = curFolder;
-      if (folders.indexOf(old) < 0) { closeFolderEdit(); return; }
-      folderOrder = orderedFolders().map(function (x) { return x === old ? name : x; });
-      folders[folders.indexOf(old)] = name;
+      var list = folderNames();
+      if (list.indexOf(old) < 0) { closeFolderEdit(); return; }
+      /* v44: 기본 폴더도 이름을 바꿀 수 있다 — 지금 보이는 폴더 전체를 noteFolders에 넘기고 기본 폴더 합치기를 끈다 */
+      foldersManaged = true;
+      folderOrder = list.map(function (x) { return x === old ? name : x; });
+      folders = folderOrder.slice();
       Object.keys(notes).forEach(function (k) {
         if (notes[k].folder === old) { notes[k].folder = name; notes[k].updatedAt = Date.now(); }
       });
-      saveFolders(); saveNotes(); saveFolderOrder();
+      saveManaged(); saveFolders(); saveNotes(); saveFolderOrder();
       curFolder = name;
     }
     closeFolderEdit();
@@ -2716,17 +2742,35 @@
     if (editingId && notes[editingId]) setBadge(notes[editingId].folder);
     toast('폴더를 ' + (fedMode === 'add' ? '만들었어' : '바꿨어'));
   }
+  /* 앞말 받침에 맞춰 ‘으로/로’ */
+  function withRo(word) {
+    var c = word.charCodeAt(word.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return '로';
+    return ((c - 0xAC00) % 28) ? '으로' : '로';
+  }
   function deleteFolder() {
     var f = curFolder;
-    if (folders.indexOf(f) < 0) return;
+    var list = folderNames();
+    if (f === ALL || list.indexOf(f) < 0) return;
     var cnt = countIn(f);
-    if (!window.confirm('「' + f + '」 폴더를 지울까?\n안에 있던 노트 ' + cnt + '장은 「' + BASE_FOLDERS[0] + '」으로 옮겨.')) return;
-    folders.splice(folders.indexOf(f), 1);
+    var rest = list.filter(function (x) { return x !== f; });
+    /* 노트는 남은 폴더 중 「일상」이 있으면 그리로, 없으면 첫 폴더로, 폴더가 하나도 안 남으면 ‘폴더 없음’(전체에서만 보임)으로 */
+    var dest = rest.indexOf(BASE_FOLDERS[0]) >= 0 ? BASE_FOLDERS[0] : (rest[0] || '');
+    var msg = '「' + f + '」 폴더를 지울까?';
+    if (cnt > 0) {
+      msg += dest
+        ? '\n안에 있던 노트 ' + cnt + '장은 「' + dest + '」' + withRo(dest) + ' 옮겨.'
+        : '\n안에 있던 노트 ' + cnt + '장은 폴더 없이 「전체」에서 볼 수 있어.';
+    }
+    if (!window.confirm(msg)) return;
+    foldersManaged = true;
+    folders = rest;
+    folderOrder = rest.slice();
     Object.keys(notes).forEach(function (k) {
-      if (notes[k].folder === f) { notes[k].folder = BASE_FOLDERS[0]; notes[k].updatedAt = Date.now(); }
+      if (notes[k].folder === f) { notes[k].folder = dest; notes[k].updatedAt = Date.now(); }
     });
-    saveFolders(); saveNotes(); saveFolderOrder();
-    curFolder = BASE_FOLDERS[0];
+    saveManaged(); saveFolders(); saveNotes(); saveFolderOrder();
+    curFolder = dest || ALL;
     renderFolders(); renderList();
     if (editingId && notes[editingId]) setBadge(notes[editingId].folder);
     toast('폴더를 지웠어');
@@ -2770,7 +2814,7 @@
         '<span class="h">' + (n.pinned ? '<span class="pin" aria-label="고정">📌</span>' : '') +
         '<span class="t' + (t ? '' : ' none') + '">' + (t ? esc(t) : '(제목 없음)') + '</span></span>' +
         (snip ? '<span class="s">' + esc(snip) + '</span>' : '') +
-        '<span class="m"><span class="nn-badge">' + esc(n.folder) + '</span>' +
+        '<span class="m"><span class="nn-badge">' + esc(n.folder || '폴더 없음') + '</span>' +
         '<span class="d">' + dayLabel(n.updatedAt) + '</span></span>' +
         '</button>';
     });
@@ -2800,7 +2844,7 @@
     if (charEl) charEl.textContent = trim(t).length + '자';
   }
   function setBadge(name) {
-    badgeEl.innerHTML = esc(name) + '<span class="nn-caret" aria-hidden="true">▾</span>';
+    badgeEl.innerHTML = esc(name || '폴더 없음') + '<span class="nn-caret" aria-hidden="true">▾</span>';
   }
   function loadEditor(n) {
     titleEl.value = n.title;
@@ -2864,7 +2908,7 @@
       title: '',
       body: '',
       html: '',
-      folder: (curFolder !== ALL && folderNames().indexOf(curFolder) >= 0) ? curFolder : BASE_FOLDERS[0],
+      folder: (curFolder !== ALL && folderNames().indexOf(curFolder) >= 0) ? curFolder : defaultFolder(),
       pinned: false,
       createdAt: now,
       updatedAt: now
@@ -3078,6 +3122,7 @@
       html += '<button type="button" role="menuitem" data-folder="' + esc(f) + '"' +
         (notes[editingId].folder === f ? ' class="on"' : '') + '>' + esc(f) + '</button>';
     });
+    if (!html) html = '<button type="button" role="menuitem" data-folder="" class="on">폴더 없음</button>';
     picker.innerHTML = html;
     var r = badgeEl.getBoundingClientRect();
     picker.style.left = Math.max(8, Math.round(r.left)) + 'px';
@@ -3096,14 +3141,16 @@
     Object.keys(map).sort().forEach(function (k) { out[k] = map[k]; });
     return JSON.stringify(out);
   }
-  function applyNow(nextNotes, nextFolders, nextOrder) {
+  function applyNow(nextNotes, nextFolders, nextOrder, nextManaged) {
     notes = nextNotes;
     folders = nextFolders;
+    foldersManaged = nextManaged === true;
     if (nextOrder) folderOrder = nextOrder;
     folderOrder = orderedFolders();
     store.local(K_NOTES, plainNotes());
     store.local(K_FOLDERS, plainFolders());
     store.local(K_ORDER, folderOrder.slice());
+    store.local(K_MANAGED, foldersManaged);
     if (editingId && !notes[editingId]) {
       editingId = null;
       clearEditor();
@@ -3119,16 +3166,26 @@
     plain: plainNotes,
     plainFolders: plainFolders,
     plainFolderOrder: plainFolderOrder,
-    applyRemote: function (nObj, fObj, rOrder) {
-      var nextNotes = (nObj && typeof nObj === 'object' && !isArr(nObj)) ? cleanNotes(nObj) : notes;
-      var nextFolders = (fObj && typeof fObj === 'object' && !isArr(fObj))
-        ? cleanFolders(fObj) : folders;
+    plainManaged: plainManaged,
+    applyRemote: function (nObj, fObj, rOrder, rManaged) {
+      /* noteFoldersCustomOnly는 새 클라이언트만 보낸다 — 옛 데이터(없음)면 지금 방식을 그대로 지킨다 */
+      var nextManaged = (rManaged === true || rManaged === false) ? rManaged : foldersManaged;
+      var nextNotes = (nObj && typeof nObj === 'object' && !isArr(nObj))
+        ? cleanNotes(nObj, defaultFolder()) : notes;
+      var nextFolders;
+      if (fObj && typeof fObj === 'object' && !isArr(fObj)) {
+        nextFolders = cleanFolders(fObj, nextManaged);
+      } else if (nextManaged && !foldersManaged) {
+        nextFolders = BASE_FOLDERS.concat(folders).filter(function (f, i, a) { return a.indexOf(f) === i; });
+      } else {
+        nextFolders = folders;
+      }
       var nextOrder = (rOrder !== undefined && rOrder !== null)
         ? cleanFolderOrder(rOrder) : folderOrder;
       if (canon(nextNotes) === canon(notes) && nextFolders.join('|') === folders.join('|') &&
-          nextOrder.join('|') === folderOrder.join('|')) return;
+          nextOrder.join('|') === folderOrder.join('|') && nextManaged === foldersManaged) return;
       if (typingNow()) return;  /* 쓰는 중엔 건드리지 않는다 (손을 뗀 뒤 바깥 장치가 다시 준다) */
-      applyNow(nextNotes, nextFolders, nextOrder);
+      applyNow(nextNotes, nextFolders, nextOrder, nextManaged);
     }
   };
 
@@ -3479,10 +3536,11 @@
     'chopidash.v6.rollover': 'rolloverHandled',
     'chopidash.v5.comment': 'comment',
     'chopidash.v5.postit': 'postit',
-    /* 초피노트 — notes/noteFolders/noteFolderOrder 세 칸만 더 쓴다 */
+    /* 초피노트 — notes/noteFolders/noteFolderOrder/noteFoldersCustomOnly 네 칸만 더 쓴다 */
     'chopidash.v6.notes': 'notes',
     'chopidash.v6.noteFolders': 'noteFolders',
-    'chopidash.v6.noteFolderOrder': 'noteFolderOrder'
+    'chopidash.v6.noteFolderOrder': 'noteFolderOrder',
+    'chopidash.v6.noteFoldersCustomOnly': 'noteFoldersCustomOnly'
   };
 
   var sync = window.chopiSync;
@@ -3560,7 +3618,8 @@
             weeks: s.weeks, calMemos: s.calMemos, dismissedEvents: s.dismissedEvents,
             rolloverHandled: s.rolloverHandled,
             comment: s.comment, postit: s.postit,
-            notes: s.notes, noteFolders: s.noteFolders, noteFolderOrder: s.noteFolderOrder, updatedAt: stamp
+            notes: s.notes, noteFolders: s.noteFolders, noteFolderOrder: s.noteFolderOrder,
+            noteFoldersCustomOnly: s.noteFoldersCustomOnly, updatedAt: stamp
           });
           if (p && p.catch) p.catch(function () {});
         } catch (e) {}
@@ -3571,7 +3630,7 @@
     /* 앱을 다시 열었을 때 밀린 변경을 올린다 */
     window.addEventListener('online', function () {
       if (!active) return;
-      dirtyKeys = { weeks: 1, calMemos: 1, dismissedEvents: 1, rolloverHandled: 1, comment: 1, postit: 1, notes: 1, noteFolders: 1, noteFolderOrder: 1 };
+      dirtyKeys = { weeks: 1, calMemos: 1, dismissedEvents: 1, rolloverHandled: 1, comment: 1, postit: 1, notes: 1, noteFolders: 1, noteFolderOrder: 1, noteFoldersCustomOnly: 1 };
       clearTimeout(timer);
       timer = setTimeout(flush, 300);
     });
